@@ -33,101 +33,101 @@ export function AppLayout() {
   const [showMyProfile, setShowMyProfile] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [openDropdowns, setOpenDropdowns] = useState(() => ({
-    "Client Case": location.pathname.startsWith("/client-cases"),
-  }));
+  const isChildActive = (child) => {
+    try {
+      const childUrl = new URL(child.href, "http://localhost");
+      const hasStatusParam = childUrl.searchParams.has("status");
+
+      if (hasStatusParam) {
+        const targetStatus = childUrl.searchParams.get("status");
+        const currentStatus =
+          new URLSearchParams(location.search).get("status") || "berjalan";
+        return (
+          location.pathname.startsWith(childUrl.pathname) &&
+          targetStatus === currentStatus
+        );
+      }
+
+      if (childUrl.pathname === "/") {
+        return location.pathname === "/";
+      }
+
+      return (
+        location.pathname === childUrl.pathname ||
+        location.pathname.startsWith(`${childUrl.pathname}/`)
+      );
+    } catch {
+      return location.pathname === child.href;
+    }
+  };
+
+  const [openDropdowns, setOpenDropdowns] = useState(() => {
+    const initial = {};
+    navigation.forEach((item) => {
+      if (item.children?.some(isChildActive)) {
+        initial[item.label] = true;
+      }
+    });
+    return initial;
+  });
+
   const [dark, setDark] = useState(
     () => localStorage.getItem("umara_theme") === "dark",
   );
 
   useEffect(() => {
-    if (location.pathname.startsWith("/client-cases")) {
-      setOpenDropdowns((prev) => ({ ...prev, "Client Case": true }));
-    }
-  }, [location.pathname]);
+    navigation.forEach((item) => {
+      if (item.children?.some(isChildActive)) {
+        setOpenDropdowns((prev) => ({ ...prev, [item.label]: true }));
+      }
+    });
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.setItem("umara_theme", dark ? "dark" : "light");
   }, [dark]);
 
-  const filteredNav = navigation.filter((item) => {
-    const isAdmin = ["owner", "developer", "manager", "admin"].includes(
-      user?.role,
-    );
+  const handleDropdownToggle = (label) => {
+    if (sidebarCollapsed) {
+      setSidebarCollapsed(false);
+      setOpenDropdowns((prev) => ({ ...prev, [label]: true }));
+    } else {
+      setOpenDropdowns((prev) => ({
+        ...prev,
+        [label]: !prev[label],
+      }));
+    }
+  };
 
-    const isDeveloper = user?.role === "developer";
-    const isOwnerOrDev = user?.role === "owner" || user?.role === "developer";
+  const filteredNav = navigation
+    .map((item) => {
+      // Cek izin akses menu utama (jika ada batasan roles)
+      if (item.roles && !item.roles.includes(user?.role)) {
+        return null;
+      }
 
-    if (item.label === "Users" && !isDeveloper) {
-      return false;
-    }
+      // Cek izin akses submenu (children)
+      if (item.children && item.children.length > 0) {
+        const visibleChildren = item.children.filter((child) => {
+          if (!child.roles) return true;
+          return child.roles.includes(user?.role);
+        });
 
-    if (item.label === "Monitoring" && !isOwnerOrDev) {
-      return false;
-    }
+        // Jika semua submenu tidak bisa diakses role ini, sembunyikan grup utama
+        if (visibleChildren.length === 0) {
+          return null;
+        }
 
-    if (item.label === "Report" && !isAdmin) {
-      return false;
-    }
+        return {
+          ...item,
+          children: visibleChildren,
+        };
+      }
 
-    if (item.label === "Gaji Staff" && !isAdmin) {
-      return false;
-    }
-
-    if (user?.role === "magang" || user?.role === "staff_magang") {
-      return [
-        "Dashboard",
-        "Kalender Kegiatan",
-        "Kategori & Layanan",
-        "Task",
-        "Tugas Magang",
-        "Client",
-        "Monitoring Client",
-        "Client Case",
-        "Presensi",
-        "Laporan Harian",
-        "Point",
-      ].includes(item.label);
-    }
-    if (user?.role === "staff") {
-      return [
-        "Dashboard",
-        "Kalender Kegiatan",
-        "Kategori & Layanan",
-        "Client",
-        "Monitoring Client",
-        "Client Case",
-        "Staff",
-        "Task",
-        "Tugas Magang",
-        "Presensi",
-        "Laporan Harian",
-        "Point",
-      ].includes(item.label);
-    }
-    if (user?.role === "owner") {
-      return [
-        "Dashboard",
-        "Kalender Kegiatan",
-        "Kategori & Layanan",
-        "Client",
-        "Monitoring Client",
-        "Client Case",
-        "Staff",
-        "Monitoring",
-        "Gaji Staff",
-        "Presensi",
-        "Laporan Harian",
-        "Point",
-        "Task",
-        "Tugas Magang",
-        "Report",
-        "Settings",
-      ].includes(item.label);
-    }
-    return true;
-  });
+      return item;
+    })
+    .filter(Boolean);
 
   const userInitials = user?.name
     ? user.name
@@ -186,24 +186,19 @@ export function AppLayout() {
           <div className="space-y-1">
             {filteredNav.map((item) => {
               if (item.children && item.children.length > 0) {
-                const isParentActive = location.pathname.startsWith(item.href);
+                const isParentActive = item.children.some(isChildActive);
                 const isOpen = Boolean(openDropdowns[item.label]);
 
                 return (
                   <div key={item.label} className="space-y-1">
                     <button
                       type="button"
-                      onClick={() =>
-                        setOpenDropdowns((prev) => ({
-                          ...prev,
-                          [item.label]: !prev[item.label],
-                        }))
-                      }
+                      onClick={() => handleDropdownToggle(item.label)}
                       title={sidebarCollapsed ? item.label : undefined}
                       className={cn(
-                        "flex w-full items-center rounded-lg transition-colors overflow-hidden text-left",
+                        "flex w-full items-center rounded-lg transition-colors overflow-hidden text-left cursor-pointer",
                         sidebarCollapsed
-                          ? "justify-center py-3 px-0"
+                          ? "justify-center py-2.5 px-0"
                           : "justify-between px-3 py-2.5",
                         isParentActive
                           ? "bg-slate-100 text-slate-900 font-semibold dark:bg-slate-800 dark:text-slate-100"
@@ -220,6 +215,9 @@ export function AppLayout() {
                           className={cn(
                             "shrink-0",
                             sidebarCollapsed ? "h-5 w-5" : "h-4 w-4",
+                            isParentActive
+                              ? "text-blue-600 dark:text-blue-400"
+                              : "text-slate-500 dark:text-slate-400",
                           )}
                         />
                         {!sidebarCollapsed && (
@@ -240,16 +238,10 @@ export function AppLayout() {
 
                     {/* Submenu Dropdown */}
                     {isOpen && !sidebarCollapsed && (
-                      <div className="pl-6 pr-1 space-y-1 py-0.5 animate-in slide-in-from-top-1 duration-150">
+                      <div className="pl-3 pr-1 space-y-1 py-0.5 animate-in slide-in-from-top-1 duration-150">
                         {item.children.map((sub) => {
-                          const subUrl = new URL(sub.href, "http://localhost");
-                          const targetStatus = subUrl.searchParams.get("status");
-                          const currentStatus =
-                            new URLSearchParams(location.search).get("status") ||
-                            "berjalan";
-                          const isSubActive =
-                            location.pathname.startsWith(subUrl.pathname) &&
-                            targetStatus === currentStatus;
+                          const isSubActive = isChildActive(sub);
+                          const SubIcon = sub.icon;
 
                           return (
                             <NavLink
@@ -257,20 +249,40 @@ export function AppLayout() {
                               to={sub.href}
                               onClick={() => setSidebarOpen(false)}
                               className={cn(
-                                "flex items-center rounded-lg px-3 py-2 text-xs transition-colors",
+                                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs transition-colors",
                                 isSubActive
                                   ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 font-bold shadow-xs"
                                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-slate-100",
                               )}
                             >
-                              <span
-                                className={cn(
-                                  "mr-2 h-1.5 w-1.5 rounded-full shrink-0",
-                                  targetStatus === "close"
-                                    ? "bg-emerald-500"
-                                    : "bg-blue-500",
-                                )}
-                              />
+                              {sub.status ? (
+                                <span
+                                  className={cn(
+                                    "h-2 w-2 rounded-full shrink-0",
+                                    sub.status === "close"
+                                      ? "bg-emerald-500"
+                                      : "bg-blue-500",
+                                  )}
+                                />
+                              ) : SubIcon ? (
+                                <SubIcon
+                                  className={cn(
+                                    "h-3.5 w-3.5 shrink-0",
+                                    isSubActive
+                                      ? "text-white dark:text-slate-900"
+                                      : "text-slate-400",
+                                  )}
+                                />
+                              ) : (
+                                <span
+                                  className={cn(
+                                    "h-1.5 w-1.5 rounded-full shrink-0",
+                                    isSubActive
+                                      ? "bg-white dark:bg-slate-900"
+                                      : "bg-slate-400",
+                                  )}
+                                />
+                              )}
                               <span className="truncate">{sub.label}</span>
                             </NavLink>
                           );
@@ -291,10 +303,10 @@ export function AppLayout() {
                     cn(
                       "flex items-center rounded-lg transition-colors overflow-hidden",
                       sidebarCollapsed
-                        ? "justify-center py-3 px-0"
+                        ? "justify-center py-2.5 px-0"
                         : "gap-2.5 px-3 py-2.5",
                       isActive
-                        ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs"
+                        ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs font-semibold"
                         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-slate-100",
                     )
                   }

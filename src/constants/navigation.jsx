@@ -20,31 +20,98 @@ import {
 } from "lucide-react";
 
 export const navigation = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Kalender Kegiatan", href: "/calendar", icon: CalendarDays },
-  { label: "Kategori & Layanan", href: "/tax", icon: ShieldCheck },
-  { label: "Client", href: "/clients", icon: BriefcaseBusiness },
-  { label: "Monitoring Client", href: "/client-monitoring", icon: MonitorCheck },
   {
-    label: "Client Case",
-    href: "/client-cases",
-    icon: FolderKanban,
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    label: "Manajemen Klien",
+    icon: BriefcaseBusiness,
     children: [
-      { label: "Case Berjalan", href: "/client-cases?status=berjalan" },
-      { label: "Case Close", href: "/client-cases?status=close" },
+      { label: "Daftar Klien", href: "/clients", icon: BriefcaseBusiness },
+      { label: "Monitoring Klien", href: "/client-monitoring", icon: MonitorCheck },
+      {
+        label: "Case Berjalan",
+        href: "/client-cases?status=berjalan",
+        icon: FolderKanban,
+        status: "berjalan",
+      },
+      {
+        label: "Case Close",
+        href: "/client-cases?status=close",
+        icon: FolderKanban,
+        status: "close",
+      },
     ],
   },
-  { label: "Staff", href: "/staff", icon: Users },
-  { label: "Presensi", href: "/attendance", icon: CalendarCheck },
-  { label: "Laporan Harian", href: "/daily-reports", icon: ClipboardCheck },
-  { label: "Monitoring", href: "/monitoring", icon: Activity },
-  { label: "Gaji Staff", href: "/payroll", icon: Wallet },
-  { label: "Point", href: "/points", icon: Medal },
-  { label: "Task", href: "/tasks", icon: ClipboardList },
-  { label: "Tugas Magang", href: "/intern-tasks", icon: FileText },
-  { label: "Report", href: "/reports", icon: FileSpreadsheet },
-  { label: "Users", href: "/users-management", icon: UserCog },
-  { label: "Settings", href: "/settings", icon: Settings },
+  {
+    label: "Tugas & Jadwal",
+    icon: ClipboardList,
+    children: [
+      { label: "Tugas Karyawan", href: "/tasks", icon: ClipboardList },
+      { label: "Tugas Magang", href: "/intern-tasks", icon: FileText },
+      { label: "Kalender Kegiatan", href: "/calendar", icon: CalendarDays },
+    ],
+  },
+  {
+    label: "Staff & HR",
+    icon: Users,
+    children: [
+      {
+        label: "Data Staff",
+        href: "/staff",
+        icon: Users,
+        roles: ["owner", "developer", "manager", "admin", "staff"],
+      },
+      { label: "Presensi", href: "/attendance", icon: CalendarCheck },
+      { label: "Laporan Harian", href: "/daily-reports", icon: ClipboardCheck },
+      { label: "Point Staff", href: "/points", icon: Medal },
+      {
+        label: "Gaji Staff",
+        href: "/payroll",
+        icon: Wallet,
+        roles: ["owner", "developer", "manager", "admin"],
+      },
+    ],
+  },
+  {
+    label: "Laporan & Analitik",
+    icon: BarChart3,
+    children: [
+      {
+        label: "Monitoring Aktivitas",
+        href: "/monitoring",
+        icon: Activity,
+        roles: ["owner", "developer"],
+      },
+      {
+        label: "Rekap Laporan",
+        href: "/reports",
+        icon: FileSpreadsheet,
+        roles: ["owner", "developer", "manager", "admin"],
+      },
+    ],
+  },
+  {
+    label: "Pengaturan & Master",
+    icon: Settings,
+    children: [
+      { label: "Kategori & Layanan", href: "/tax", icon: ShieldCheck },
+      {
+        label: "Manajemen Users",
+        href: "/users-management",
+        icon: UserCog,
+        roles: ["developer"],
+      },
+      {
+        label: "Pengaturan Sistem",
+        href: "/settings",
+        icon: Settings,
+        roles: ["owner", "developer"],
+      },
+    ],
+  },
 ];
 
 export const chartTabs = [
