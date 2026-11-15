@@ -28,6 +28,7 @@ import { ConfirmModal } from "../components/ui/ConfirmModal";
 import { useClientCases } from "../hooks/useClientCases";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
+import { taxServiceDefinitions } from "../constants/taxServices";
 
 const LETTER_TYPES = [
   "SP2DK",
@@ -100,6 +101,60 @@ export function ClientCasesPage() {
   const [closingNote, setClosingNote] = useState("");
   const [autoMarkSj, setAutoMarkSj] = useState(true);
   const [isClosingAction, setIsClosingAction] = useState(false);
+
+  // Layanan Selection for Penyelesaian
+  const [selectedLayanan, setSelectedLayanan] = useState("");
+  const [selectedCloseLayanan, setSelectedCloseLayanan] = useState("");
+
+  const popularLayanan = [
+    "SPT Badan Pembetulan",
+    "PPh 21/26",
+    "PPh 25",
+    "PPN",
+    "Pengurangan Sanksi",
+    "Restitusi Pajak",
+    "Surat Kuasa",
+  ];
+
+  const serviceCategories = useMemo(() => {
+    if (!appData?.taxServices || appData.taxServices.length === 0) {
+      return taxServiceDefinitions;
+    }
+    const grouped = appData.taxServices.reduce((acc, service) => {
+      const cat = service.category || "Lainnya";
+      if (!acc[cat]) acc[cat] = [];
+      acc[cat].push({ name: service.name, basePoints: service.basePoints });
+      return acc;
+    }, {});
+    return Object.entries(grouped).map(([category, services]) => ({
+      category,
+      services,
+    }));
+  }, [appData?.taxServices]);
+
+  function insertLayananToPenyelesaian(layananName) {
+    if (!layananName) return;
+    setFormData((prev) => {
+      const current = prev.penyelesaian?.trim() || "";
+      if (!current) {
+        return { ...prev, penyelesaian: `${layananName}: ` };
+      }
+      return { ...prev, penyelesaian: `${current}\n- ${layananName}: ` };
+    });
+    toast.info(`Layanan "${layananName}" ditambahkan ke penyelesaian`);
+  }
+
+  function insertLayananToClosingNote(layananName) {
+    if (!layananName) return;
+    setClosingNote((prev) => {
+      const current = prev?.trim() || "";
+      if (!current) {
+        return `${layananName}: `;
+      }
+      return `${current}\n- ${layananName}: `;
+    });
+    toast.info(`Layanan "${layananName}" ditambahkan ke catatan`);
+  }
 
   // Reopen Confirmation Modal State
   const [caseToReopen, setCaseToReopen] = useState(null);
@@ -1111,10 +1166,57 @@ export function ClientCasesPage() {
             </div>
 
             <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Catatan Penyelesaian Akhir
-                </label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Catatan Penyelesaian Akhir
+                  </label>
+                  <span className="text-[11px] text-slate-400">
+                    Bisa sisipkan dari layanan
+                  </span>
+                </div>
+
+                {/* Pemilihan dari Layanan untuk Case Close */}
+                <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-1.5">
+                  <select
+                    value={selectedCloseLayanan}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedCloseLayanan(val);
+                      if (val) {
+                        insertLayananToClosingNote(val);
+                        setTimeout(() => setSelectedCloseLayanan(""), 100);
+                      }
+                    }}
+                    className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <option value="">-- Pilih Layanan untuk Disisipkan ke Catatan --</option>
+                    {serviceCategories.map((group) => (
+                      <optgroup key={group.category} label={`📂 ${group.category}`}>
+                        {group.services.map((srv) => (
+                          <option key={srv.name} value={srv.name}>
+                            {srv.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] text-slate-400">Cepat:</span>
+                    {popularLayanan.slice(0, 5).map((srv) => (
+                      <button
+                        key={srv}
+                        type="button"
+                        onClick={() => insertLayananToClosingNote(srv)}
+                        className="px-1.5 py-0.5 rounded text-[10px] bg-white border border-slate-200 dark:bg-slate-800 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-emerald-600 hover:border-emerald-300 transition-colors"
+                      >
+                        + {srv}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <textarea
                   rows={3}
                   value={closingNote}
@@ -1403,11 +1505,65 @@ export function ClientCasesPage() {
                 />
               </div>
 
-              {/* Penyelesaian */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Penyelesaian
-                </label>
+              {/* Penyelesaian dengan Pemilihan Layanan */}
+              <div className="space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Penyelesaian
+                  </label>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Pilih dari katalog layanan atau ketik manual
+                  </span>
+                </div>
+
+                {/* Pemilihan dari Layanan (Dropdown & Quick Chips) */}
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-2">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div className="relative flex-1">
+                      <select
+                        value={selectedLayanan}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSelectedLayanan(val);
+                          if (val) {
+                            insertLayananToPenyelesaian(val);
+                            setTimeout(() => setSelectedLayanan(""), 100);
+                          }
+                        }}
+                        className="h-8.5 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
+                      >
+                        <option value="">-- Pilih Layanan untuk Disisipkan ke Penyelesaian --</option>
+                        {serviceCategories.map((group) => (
+                          <optgroup key={group.category} label={`📂 Kategori ${group.category}`}>
+                            {group.services.map((srv) => (
+                              <option key={srv.name} value={srv.name}>
+                                {srv.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Pilihan Cepat Layanan Populer */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                      Cepat:
+                    </span>
+                    {popularLayanan.map((srv) => (
+                      <button
+                        key={srv}
+                        type="button"
+                        onClick={() => insertLayananToPenyelesaian(srv)}
+                        className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-white/10 dark:hover:bg-blue-950/40 dark:hover:text-blue-300 transition-colors shadow-2xs"
+                      >
+                        + {srv}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <textarea
                   rows={3}
                   placeholder="Tindak lanjut penyelesaian: BA telah ditandatangani, file dsb dikirim ke AR tgl ..., pembayaran PPh pengalihan, dll..."
@@ -1415,7 +1571,7 @@ export function ClientCasesPage() {
                   onChange={(e) =>
                     setFormData({ ...formData, penyelesaian: e.target.value })
                   }
-                  className="w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
+                  className="w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100 leading-relaxed"
                 />
               </div>
 
