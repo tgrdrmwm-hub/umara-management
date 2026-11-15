@@ -18,6 +18,8 @@ import {
   ChevronLeft,
   ChevronRight,
   MoveHorizontal,
+  FileText,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../components/ui/Button";
@@ -26,6 +28,7 @@ import { Input } from "../components/ui/Input";
 import { Badge } from "../components/ui/Badge";
 import { ConfirmModal } from "../components/ui/ConfirmModal";
 import { useClientCases } from "../hooks/useClientCases";
+import { uploadCaseInvoice } from "../services/clientCases";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
 import { taxServiceDefinitions } from "../constants/taxServices";
@@ -62,6 +65,7 @@ const emptyCaseForm = {
   sj: false,
   uraian: "",
   penyelesaian: "",
+  invoice_url: "",
   status: "Case Berjalan",
 };
 
@@ -105,6 +109,43 @@ export function ClientCasesPage() {
   // Layanan Selection for Penyelesaian
   const [selectedLayanan, setSelectedLayanan] = useState("");
   const [selectedCloseLayanan, setSelectedCloseLayanan] = useState("");
+
+  // Invoice Upload States (PDF only)
+  const [invoiceFile, setInvoiceFile] = useState(null);
+  const [closeInvoiceFile, setCloseInvoiceFile] = useState(null);
+  const [isUploadingInvoice, setIsUploadingInvoice] = useState(false);
+
+  function handleInvoiceFileChange(e, isCloseModal = false) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isPdf =
+      file.type === "application/pdf" ||
+      file.name.toLowerCase().endsWith(".pdf");
+
+    if (!isPdf) {
+      toast.error("File invoice wajib berformat PDF (.pdf)!");
+      e.target.value = "";
+      if (isCloseModal) setCloseInvoiceFile(null);
+      else setInvoiceFile(null);
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Ukuran file PDF maksimal 10MB!");
+      e.target.value = "";
+      if (isCloseModal) setCloseInvoiceFile(null);
+      else setInvoiceFile(null);
+      return;
+    }
+
+    if (isCloseModal) {
+      setCloseInvoiceFile(file);
+    } else {
+      setInvoiceFile(file);
+    }
+    toast.success(`File PDF "${file.name}" siap diunggah.`);
+  }
 
   const popularLayanan = [
     "SPT Badan Pembetulan",
@@ -293,6 +334,7 @@ export function ClientCasesPage() {
   function handlePromptClose(item) {
     setCaseToClose(item);
     setClosingNote(item.penyelesaian || "");
+    setCloseInvoiceFile(null);
     setAutoMarkSj(true);
   }
 
@@ -301,10 +343,17 @@ export function ClientCasesPage() {
     if (!caseToClose) return;
     try {
       setIsClosingAction(true);
+      let finalInvoiceUrl = caseToClose.invoice_url;
+      if (closeInvoiceFile) {
+        toast.info("Mengunggah invoice PDF...");
+        finalInvoiceUrl = await uploadCaseInvoice(closeInvoiceFile, caseToClose.id);
+      }
+
       const updates = {
         status: "Case Close",
         closed_at: new Date().toISOString(),
         penyelesaian: closingNote.trim() || caseToClose.penyelesaian,
+        invoice_url: finalInvoiceUrl,
       };
       if (autoMarkSj) {
         updates.sj = true;
@@ -317,6 +366,7 @@ export function ClientCasesPage() {
 
       toast.success(`Kasus ${caseToClose.nomor_surat} berhasil ditutup (Case Close).`);
       setCaseToClose(null);
+      setCloseInvoiceFile(null);
       if (detailCase && detailCase.id === caseToClose.id) {
         setDetailCase({ ...detailCase, ...updates });
       }
@@ -356,6 +406,7 @@ export function ClientCasesPage() {
 
   // Open Form Modal
   function handleOpenForm(caseToEdit = null) {
+    setInvoiceFile(null);
     if (caseToEdit) {
       setEditingCase(caseToEdit);
       setFormData({
@@ -372,6 +423,7 @@ export function ClientCasesPage() {
         sj: Boolean(caseToEdit.sj),
         uraian: caseToEdit.uraian || "",
         penyelesaian: caseToEdit.penyelesaian || "",
+        invoice_url: caseToEdit.invoice_url || "",
         status: caseToEdit.status || "Case Berjalan",
       });
     } else {
@@ -398,23 +450,41 @@ export function ClientCasesPage() {
     }
 
     try {
+      setIsUploadingInvoice(true);
+      let finalInvoiceUrl = formData.invoice_url;
+      if (invoiceFile) {
+        toast.info("Mengunggah invoice PDF...");
+        finalInvoiceUrl = await uploadCaseInvoice(
+          invoiceFile,
+          editingCase?.id || `case_${Date.now()}`
+        );
+      }
+
+      const payload = {
+        ...formData,
+        invoice_url: finalInvoiceUrl,
+      };
+
       if (editingCase) {
         await updateCase({
           id: editingCase.id,
-          updates: formData,
+          updates: payload,
         });
         toast.success(`Data kasus ${formData.nomor_surat} berhasil disimpan.`);
       } else {
         await createCase({
-          ...formData,
+          ...payload,
           created_by: user?.name || user?.email || "Staff",
         });
         toast.success(`Kasus baru ${formData.nomor_surat} berhasil ditambahkan.`);
       }
       setIsFormModalOpen(false);
       setEditingCase(null);
+      setInvoiceFile(null);
     } catch (err) {
       toast.error(`Gagal menyimpan: ${err?.message || "Terjadi kesalahan"}`);
+    } finally {
+      setIsUploadingInvoice(false);
     }
   }
 
@@ -451,6 +521,7 @@ export function ClientCasesPage() {
       "SJ",
       "Uraian",
       "Penyelesaian",
+      "Invoice URL",
       "Status",
     ];
 
@@ -468,6 +539,7 @@ export function ClientCasesPage() {
       item.sj ? "V" : "-",
       `"${(item.uraian || "").replace(/"/g, '""')}"`,
       `"${(item.penyelesaian || "").replace(/"/g, '""')}"`,
+      `"${(item.invoice_url || "").replace(/"/g, '""')}"`,
       item.status || "Case Berjalan",
     ]);
 
@@ -662,6 +734,7 @@ export function ClientCasesPage() {
                   </th>
                   <th className="py-2.5 px-3 min-w-[220px]">Uraian</th>
                   <th className="py-2.5 px-3 min-w-[220px]">Penyelesaian</th>
+                  <th className="py-2.5 px-2.5 text-center min-w-[85px]">Invoice</th>
                   <th className="py-2.5 px-2.5 min-w-[120px] text-center">Status</th>
                   <th className="py-2.5 px-2.5 w-16 text-center">Aksi</th>
                 </tr>
@@ -831,6 +904,24 @@ export function ClientCasesPage() {
                             {item.penyelesaian || "-"}
                           </p>
                         </div>
+                      </td>
+
+                      {/* Invoice PDF */}
+                      <td className="py-2.5 px-2.5 text-center">
+                        {item.invoice_url ? (
+                          <a
+                            href={item.invoice_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Buka Invoice PDF"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40 transition-colors shadow-2xs"
+                          >
+                            <FileText className="h-3 w-3" />
+                            <span>PDF</span>
+                          </a>
+                        ) : (
+                          <span className="text-[11px] text-slate-300 dark:text-slate-600">—</span>
+                        )}
                       </td>
 
                       {/* Status & Konfirmasi */}
@@ -1015,6 +1106,29 @@ export function ClientCasesPage() {
               <div className="p-3 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/30 text-xs text-emerald-900 dark:text-emerald-200 whitespace-pre-wrap leading-relaxed">
                 {detailCase.penyelesaian || "Belum ada catatan penyelesaian."}
               </div>
+            </div>
+
+            {/* Invoice PDF Bukti */}
+            <div className="mt-4 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-rose-500" />
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Invoice Bukti Kasus:
+                </span>
+              </div>
+              {detailCase.invoice_url ? (
+                <a
+                  href={detailCase.invoice_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Lihat File PDF
+                </a>
+              ) : (
+                <span className="text-xs text-slate-400 italic">Belum ada invoice PDF</span>
+              )}
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-white/10">
@@ -1237,6 +1351,46 @@ export function ClientCasesPage() {
                   Otomatis centang Surat Jawaban (SJ) sebagai selesai
                 </span>
               </label>
+
+              {/* Upload Invoice Bukti Final (Wajib PDF) */}
+              <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-white/10">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-rose-500" />
+                    <span>Upload Invoice Bukti Final (Wajib PDF)</span>
+                  </label>
+                  {caseToClose.invoice_url && !closeInvoiceFile && (
+                    <a
+                      href={caseToClose.invoice_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 flex items-center gap-1 underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Lihat PDF Tersimpan
+                    </a>
+                  )}
+                </div>
+
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  onChange={(e) => handleInvoiceFileChange(e, true)}
+                  className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-rose-700 hover:file:bg-rose-100 dark:file:bg-rose-950/40 dark:file:text-rose-300"
+                />
+
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  {closeInvoiceFile ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                      ✓ File PDF: {closeInvoiceFile.name} ({(closeInvoiceFile.size / 1024).toFixed(0)} KB) — akan diunggah saat simpan.
+                    </span>
+                  ) : caseToClose.invoice_url ? (
+                    "Sudah ada invoice tersimpan. Pilih file baru jika ingin menggantinya."
+                  ) : (
+                    "Wajib berformat PDF (.pdf, maksimal 10MB)."
+                  )}
+                </p>
+              </div>
             </div>
 
             <div className="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10">
@@ -1573,6 +1727,61 @@ export function ClientCasesPage() {
                   }
                   className="w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100 leading-relaxed"
                 />
+              </div>
+
+              {/* Upload Invoice (Wajib PDF) */}
+              <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-white/10">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-rose-500" />
+                    <span>Upload Invoice Kasus (Wajib PDF)</span>
+                  </label>
+                  {formData.invoice_url && !invoiceFile && (
+                    <a
+                      href={formData.invoice_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 flex items-center gap-1 underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Lihat PDF Tersimpan
+                    </a>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={(e) => handleInvoiceFileChange(e, false)}
+                    className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-rose-700 hover:file:bg-rose-100 dark:file:bg-rose-950/40 dark:file:text-rose-300"
+                  />
+                  {formData.invoice_url && !invoiceFile && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setFormData((prev) => ({ ...prev, invoice_url: "" }))}
+                      className="h-8 text-xs text-slate-400 hover:text-rose-600 px-2 shrink-0"
+                      title="Hapus invoice terlampir"
+                    >
+                      <X className="h-3.5 w-3.5 mr-1" />
+                      Hapus
+                    </Button>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  {invoiceFile ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                      ✓ File PDF terpilih: {invoiceFile.name} ({(invoiceFile.size / 1024).toFixed(0)} KB) — akan diunggah saat simpan.
+                    </span>
+                  ) : formData.invoice_url ? (
+                    "Sudah ada invoice PDF tersimpan. Pilih file baru jika ingin menggantinya."
+                  ) : (
+                    "Hanya menerima file dokumen invoice dengan format PDF (.pdf, maks 10MB)."
+                  )}
+                </p>
               </div>
 
               {/* Actions */}

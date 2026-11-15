@@ -17,12 +17,16 @@ create table if not exists public.client_cases (
   sj boolean not null default false,
   uraian text,
   penyelesaian text,
+  invoice_url text,
   status text not null default 'Case Berjalan',
   created_by text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   closed_at timestamptz
 );
+
+-- Safe migration if table already exists
+alter table if exists public.client_cases add column if not exists invoice_url text;
 
 -- Enable RLS
 alter table public.client_cases enable row level security;

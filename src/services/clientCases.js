@@ -162,6 +162,7 @@ function normalizeRow(raw) {
     sj: raw.sj !== undefined ? Boolean(raw.sj) : Boolean(raw.stage_close),
     uraian: raw.uraian || raw.notes || "",
     penyelesaian: raw.penyelesaian || "",
+    invoice_url: raw.invoice_url || null,
     status: raw.status || (raw.sj ? "Case Close" : "Case Berjalan"),
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
@@ -238,6 +239,7 @@ export async function createClientCase(caseData) {
     sj: Boolean(caseData.sj),
     uraian: (caseData.uraian || "").trim(),
     penyelesaian: (caseData.penyelesaian || "").trim(),
+    invoice_url: caseData.invoice_url || null,
     status: isClose ? "Case Close" : "Case Berjalan",
     created_by: caseData.created_by || "Staff",
     created_at: new Date().toISOString(),
@@ -265,6 +267,7 @@ export async function createClientCase(caseData) {
           sj: newRecord.sj,
           uraian: newRecord.uraian,
           penyelesaian: newRecord.penyelesaian,
+          invoice_url: newRecord.invoice_url,
           status: newRecord.status,
           created_by: newRecord.created_by,
         })
@@ -321,6 +324,7 @@ export async function updateClientCase(id, updates) {
         ...(payload.sj !== undefined ? { sj: payload.sj } : {}),
         ...(payload.uraian !== undefined ? { uraian: payload.uraian } : {}),
         ...(payload.penyelesaian !== undefined ? { penyelesaian: payload.penyelesaian } : {}),
+        ...(payload.invoice_url !== undefined ? { invoice_url: payload.invoice_url } : {}),
         ...(payload.status !== undefined ? { status: payload.status } : {}),
         ...(payload.closed_at !== undefined ? { closed_at: payload.closed_at } : {}),
         updated_at: new Date().toISOString(),
@@ -369,4 +373,52 @@ export async function deleteClientCase(id) {
   const currentList = getLocalClientCases();
   saveLocalClientCases(currentList.filter((item) => item.id !== id));
   return true;
+}
+
+export async function uploadCaseInvoice(file, caseId) {
+  if (!file) return null;
+
+  // Wajib PDF
+  const isPdf =
+    file.type === "application/pdf" ||
+    file.name.toLowerCase().endsWith(".pdf");
+  if (!isPdf) {
+    throw new Error("File invoice harus berformat PDF (.pdf)!");
+  }
+
+  // Max 10MB
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Ukuran file PDF maksimal 10MB!");
+  }
+
+  if (supabase) {
+    try {
+      const cleanCaseId = (caseId || `case_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+      const fileName = `${cleanCaseId}_${Date.now()}.pdf`;
+      const filePath = `client_cases/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("invoices")
+        .upload(filePath, file, {
+          contentType: "application/pdf",
+          upsert: true,
+        });
+
+      if (!uploadError) {
+        const { data } = supabase.storage.from("invoices").getPublicUrl(filePath);
+        if (data?.publicUrl) return data.publicUrl;
+      }
+      console.warn("Supabase storage notice, falling back:", uploadError);
+    } catch (err) {
+      console.warn("Storage upload failed, attempting fallback:", err);
+    }
+  }
+
+  // Fallback Data URL so file is never lost even if storage bucket is not configured
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = (err) => reject(err);
+    reader.readAsDataURL(file);
+  });
 }
