@@ -20,6 +20,7 @@ import {
   MoveHorizontal,
   FileText,
   ExternalLink,
+  CheckSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../components/ui/Button";
@@ -106,9 +107,16 @@ export function ClientCasesPage() {
   const [autoMarkSj, setAutoMarkSj] = useState(true);
   const [isClosingAction, setIsClosingAction] = useState(false);
 
-  // Layanan Selection for Penyelesaian
-  const [selectedLayanan, setSelectedLayanan] = useState("");
-  const [selectedCloseLayanan, setSelectedCloseLayanan] = useState("");
+  // Layanan Checklist (Centang) States for Penyelesaian
+  const [selectedServices, setSelectedServices] = useState([]);
+  const [penyelesaianNotes, setPenyelesaianNotes] = useState("");
+  const [serviceSearch, setServiceSearch] = useState("");
+  const [filterServiceCategory, setFilterServiceCategory] = useState("ALL");
+
+  // Layanan Checklist for Close Confirmation Modal
+  const [selectedCloseServices, setSelectedCloseServices] = useState([]);
+  const [closeServiceSearch, setCloseServiceSearch] = useState("");
+  const [closeFilterCategory, setCloseFilterCategory] = useState("ALL");
 
   // Invoice Upload States (PDF only)
   const [invoiceFile, setInvoiceFile] = useState(null);
@@ -147,16 +155,6 @@ export function ClientCasesPage() {
     toast.success(`File PDF "${file.name}" siap diunggah.`);
   }
 
-  const popularLayanan = [
-    "SPT Badan Pembetulan",
-    "PPh 21/26",
-    "PPh 25",
-    "PPN",
-    "Pengurangan Sanksi",
-    "Restitusi Pajak",
-    "Surat Kuasa",
-  ];
-
   const serviceCategories = useMemo(() => {
     if (!appData?.taxServices || appData.taxServices.length === 0) {
       return taxServiceDefinitions;
@@ -173,28 +171,62 @@ export function ClientCasesPage() {
     }));
   }, [appData?.taxServices]);
 
-  function insertLayananToPenyelesaian(layananName) {
-    if (!layananName) return;
-    setFormData((prev) => {
-      const current = prev.penyelesaian?.trim() || "";
-      if (!current) {
-        return { ...prev, penyelesaian: `${layananName}: ` };
-      }
-      return { ...prev, penyelesaian: `${current}\n- ${layananName}: ` };
+  const allServicesList = useMemo(() => {
+    const list = [];
+    serviceCategories.forEach((g) => {
+      g.services.forEach((s) => {
+        list.push({ name: s.name, category: g.category });
+      });
     });
-    toast.info(`Layanan "${layananName}" ditambahkan ke penyelesaian`);
+    return list;
+  }, [serviceCategories]);
+
+  const displayedServices = useMemo(() => {
+    return allServicesList.filter((s) => {
+      if (filterServiceCategory !== "ALL" && s.category !== filterServiceCategory) {
+        return false;
+      }
+      if (serviceSearch.trim()) {
+        const q = serviceSearch.toLowerCase().trim();
+        return (
+          s.name.toLowerCase().includes(q) ||
+          s.category.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [allServicesList, filterServiceCategory, serviceSearch]);
+
+  const displayedCloseServices = useMemo(() => {
+    return allServicesList.filter((s) => {
+      if (closeFilterCategory !== "ALL" && s.category !== closeFilterCategory) {
+        return false;
+      }
+      if (closeServiceSearch.trim()) {
+        const q = closeServiceSearch.toLowerCase().trim();
+        return (
+          s.name.toLowerCase().includes(q) ||
+          s.category.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [allServicesList, closeFilterCategory, closeServiceSearch]);
+
+  function toggleService(serviceName) {
+    setSelectedServices((prev) =>
+      prev.includes(serviceName)
+        ? prev.filter((s) => s !== serviceName)
+        : [...prev, serviceName]
+    );
   }
 
-  function insertLayananToClosingNote(layananName) {
-    if (!layananName) return;
-    setClosingNote((prev) => {
-      const current = prev?.trim() || "";
-      if (!current) {
-        return `${layananName}: `;
-      }
-      return `${current}\n- ${layananName}: `;
-    });
-    toast.info(`Layanan "${layananName}" ditambahkan ke catatan`);
+  function toggleCloseService(serviceName) {
+    setSelectedCloseServices((prev) =>
+      prev.includes(serviceName)
+        ? prev.filter((s) => s !== serviceName)
+        : [...prev, serviceName]
+    );
   }
 
   // Reopen Confirmation Modal State
@@ -333,9 +365,30 @@ export function ClientCasesPage() {
   // Open Close Confirmation Modal
   function handlePromptClose(item) {
     setCaseToClose(item);
-    setClosingNote(item.penyelesaian || "");
     setCloseInvoiceFile(null);
+    setCloseServiceSearch("");
+    setCloseFilterCategory("ALL");
     setAutoMarkSj(true);
+
+    const rawPenyelesaian = item.penyelesaian || "";
+    let parsedServices = [];
+    let parsedNotes = rawPenyelesaian;
+
+    const bracketMatch = rawPenyelesaian.match(/^\[(.*?)\]\s*(.*)$/s);
+    if (bracketMatch) {
+      parsedServices = bracketMatch[1]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      parsedNotes = bracketMatch[2] || "";
+    } else {
+      parsedServices = allServicesList
+        .map((s) => s.name)
+        .filter((name) => rawPenyelesaian.includes(name));
+    }
+
+    setSelectedCloseServices(parsedServices);
+    setClosingNote(parsedNotes);
   }
 
   // Execute Case Close Confirmation
@@ -349,10 +402,18 @@ export function ClientCasesPage() {
         finalInvoiceUrl = await uploadCaseInvoice(closeInvoiceFile, caseToClose.id);
       }
 
+      let finalPenyelesaian = closingNote.trim();
+      if (selectedCloseServices.length > 0) {
+        const srvPrefix = `[${selectedCloseServices.join(", ")}]`;
+        finalPenyelesaian = finalPenyelesaian
+          ? `${srvPrefix} ${finalPenyelesaian}`
+          : selectedCloseServices.join(", ");
+      }
+
       const updates = {
         status: "Case Close",
         closed_at: new Date().toISOString(),
-        penyelesaian: closingNote.trim() || caseToClose.penyelesaian,
+        penyelesaian: finalPenyelesaian || caseToClose.penyelesaian,
         invoice_url: finalInvoiceUrl,
       };
       if (autoMarkSj) {
@@ -407,8 +468,31 @@ export function ClientCasesPage() {
   // Open Form Modal
   function handleOpenForm(caseToEdit = null) {
     setInvoiceFile(null);
+    setServiceSearch("");
+    setFilterServiceCategory("ALL");
+
     if (caseToEdit) {
       setEditingCase(caseToEdit);
+      const rawPenyelesaian = caseToEdit.penyelesaian || "";
+      let parsedServices = [];
+      let parsedNotes = rawPenyelesaian;
+
+      const bracketMatch = rawPenyelesaian.match(/^\[(.*?)\]\s*(.*)$/s);
+      if (bracketMatch) {
+        parsedServices = bracketMatch[1]
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        parsedNotes = bracketMatch[2] || "";
+      } else {
+        parsedServices = allServicesList
+          .map((s) => s.name)
+          .filter((name) => rawPenyelesaian.includes(name));
+      }
+
+      setSelectedServices(parsedServices);
+      setPenyelesaianNotes(parsedNotes);
+
       setFormData({
         nomor_surat: caseToEdit.nomor_surat || "",
         jenis_surat: caseToEdit.jenis_surat || "SP2DK",
@@ -422,12 +506,14 @@ export function ClientCasesPage() {
         ba: Boolean(caseToEdit.ba),
         sj: Boolean(caseToEdit.sj),
         uraian: caseToEdit.uraian || "",
-        penyelesaian: caseToEdit.penyelesaian || "",
+        penyelesaian: rawPenyelesaian,
         invoice_url: caseToEdit.invoice_url || "",
         status: caseToEdit.status || "Case Berjalan",
       });
     } else {
       setEditingCase(null);
+      setSelectedServices([]);
+      setPenyelesaianNotes("");
       setFormData({
         ...emptyCaseForm,
         status: isCloseView ? "Case Close" : "Case Berjalan",
@@ -460,8 +546,17 @@ export function ClientCasesPage() {
         );
       }
 
+      let finalPenyelesaian = penyelesaianNotes.trim();
+      if (selectedServices.length > 0) {
+        const srvPrefix = `[${selectedServices.join(", ")}]`;
+        finalPenyelesaian = finalPenyelesaian
+          ? `${srvPrefix} ${finalPenyelesaian}`
+          : selectedServices.join(", ");
+      }
+
       const payload = {
         ...formData,
+        penyelesaian: finalPenyelesaian,
         invoice_url: finalInvoiceUrl,
       };
 
@@ -1290,45 +1385,68 @@ export function ClientCasesPage() {
                   </span>
                 </div>
 
-                {/* Pemilihan dari Layanan untuk Case Close */}
-                <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-1.5">
-                  <select
-                    value={selectedCloseLayanan}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSelectedCloseLayanan(val);
-                      if (val) {
-                        insertLayananToClosingNote(val);
-                        setTimeout(() => setSelectedCloseLayanan(""), 100);
-                      }
-                    }}
-                    className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none transition focus:border-emerald-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
-                  >
-                    <option value="">-- Pilih Layanan untuk Disisipkan ke Catatan --</option>
-                    {serviceCategories.map((group) => (
-                      <optgroup key={group.category} label={`📂 ${group.category}`}>
-                        {group.services.map((srv) => (
-                          <option key={srv.name} value={srv.name}>
-                            {srv.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] text-slate-400">Cepat:</span>
-                    {popularLayanan.slice(0, 5).map((srv) => (
-                      <button
-                        key={srv}
-                        type="button"
-                        onClick={() => insertLayananToClosingNote(srv)}
-                        className="px-1.5 py-0.5 rounded text-[10px] bg-white border border-slate-200 dark:bg-slate-800 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-emerald-600 hover:border-emerald-300 transition-colors"
-                      >
-                        + {srv}
-                      </button>
-                    ))}
+                {/* Pemilihan dari Layanan untuk Case Close dengan Centang */}
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                      <CheckSquare className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>Centang Layanan Penyelesaian:</span>
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Cari layanan..."
+                      value={closeServiceSearch}
+                      onChange={(e) => setCloseServiceSearch(e.target.value)}
+                      className="h-6 w-32 rounded border border-slate-200 bg-white px-2 text-[10px] text-slate-800 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                    />
                   </div>
+
+                  {/* Grid Checkboxes (Centang) */}
+                  <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto pr-1">
+                    {displayedCloseServices.map((srv) => {
+                      const isChecked = selectedCloseServices.includes(srv.name);
+                      return (
+                        <label
+                          key={srv.name}
+                          className={`flex items-start gap-1.5 p-1.5 rounded border text-[11px] cursor-pointer transition select-none ${
+                            isChecked
+                              ? "bg-emerald-50 border-emerald-400 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-700 dark:text-emerald-200 font-semibold"
+                              : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100/70 dark:bg-slate-800 dark:border-white/10 dark:text-slate-300"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCloseService(srv.name)}
+                            className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-3 w-3 shrink-0"
+                          />
+                          <span className="truncate leading-tight">{srv.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  {/* Badges Dicentang */}
+                  {selectedCloseServices.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-200/60 dark:border-white/10">
+                      <span className="text-[10px] text-slate-500">Dicentang:</span>
+                      {selectedCloseServices.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+                        >
+                          ✓ {name}
+                          <button
+                            type="button"
+                            onClick={() => toggleCloseService(name)}
+                            className="hover:text-red-500 font-bold"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <textarea
@@ -1659,74 +1777,125 @@ export function ClientCasesPage() {
                 />
               </div>
 
-              {/* Penyelesaian dengan Pemilihan Layanan */}
+              {/* Penyelesaian dengan Checklist Centang Layanan */}
               <div className="space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Penyelesaian
                   </label>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Pilih dari katalog layanan atau ketik manual
+                    Centang layanan yang sesuai & tulis catatan bila perlu
                   </span>
                 </div>
 
-                {/* Pemilihan dari Layanan (Dropdown & Quick Chips) */}
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-2">
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <div className="relative flex-1">
+                {/* Box Checklist Layanan */}
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                      <span>Centang Layanan Terkait:</span>
+                    </span>
+
+                    {/* Filter Kategori & Search */}
+                    <div className="flex items-center gap-1.5">
                       <select
-                        value={selectedLayanan}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setSelectedLayanan(val);
-                          if (val) {
-                            insertLayananToPenyelesaian(val);
-                            setTimeout(() => setSelectedLayanan(""), 100);
-                          }
-                        }}
-                        className="h-8.5 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
+                        value={filterServiceCategory}
+                        onChange={(e) => setFilterServiceCategory(e.target.value)}
+                        className="h-7.5 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
                       >
-                        <option value="">-- Pilih Layanan untuk Disisipkan ke Penyelesaian --</option>
-                        {serviceCategories.map((group) => (
-                          <optgroup key={group.category} label={`📂 Kategori ${group.category}`}>
-                            {group.services.map((srv) => (
-                              <option key={srv.name} value={srv.name}>
-                                {srv.name}
-                              </option>
-                            ))}
-                          </optgroup>
+                        <option value="ALL">Semua Kategori</option>
+                        {serviceCategories.map((g) => (
+                          <option key={g.category} value={g.category}>
+                            {g.category}
+                          </option>
                         ))}
                       </select>
+                      <input
+                        type="text"
+                        placeholder="Cari layanan..."
+                        value={serviceSearch}
+                        onChange={(e) => setServiceSearch(e.target.value)}
+                        className="h-7.5 w-32 sm:w-40 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                      />
                     </div>
                   </div>
 
-                  {/* Pilihan Cepat Layanan Populer */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                      Cepat:
-                    </span>
-                    {popularLayanan.map((srv) => (
-                      <button
-                        key={srv}
-                        type="button"
-                        onClick={() => insertLayananToPenyelesaian(srv)}
-                        className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-white/10 dark:hover:bg-blue-950/40 dark:hover:text-blue-300 transition-colors shadow-2xs"
-                      >
-                        + {srv}
-                      </button>
-                    ))}
+                  {/* Grid Checkboxes (Centang) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-52 overflow-y-auto pr-1">
+                    {displayedServices.map((srv) => {
+                      const isChecked = selectedServices.includes(srv.name);
+                      return (
+                        <label
+                          key={srv.name}
+                          className={`flex items-start gap-2 p-2 rounded-lg border text-xs cursor-pointer transition select-none ${
+                            isChecked
+                              ? "bg-blue-50 border-blue-400 text-blue-900 dark:bg-blue-950/40 dark:border-blue-700 dark:text-blue-200 font-semibold shadow-xs"
+                              : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100/70 dark:bg-slate-800 dark:border-white/10 dark:text-slate-300"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleService(srv.name)}
+                            className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-3.5 w-3.5 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <span className="block truncate leading-tight">{srv.name}</span>
+                            <span className="text-[10px] text-slate-400 font-normal block truncate">
+                              {srv.category}
+                            </span>
+                          </div>
+                        </label>
+                      );
+                    })}
                   </div>
+
+                  {/* Badge Dicentang */}
+                  {selectedServices.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-200/60 dark:border-white/10">
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        Dicentang ({selectedServices.length}):
+                      </span>
+                      {selectedServices.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200"
+                        >
+                          ✓ {name}
+                          <button
+                            type="button"
+                            onClick={() => toggleService(name)}
+                            className="hover:text-red-500 ml-0.5 text-xs font-bold"
+                            title="Hapus pilihan"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedServices([])}
+                        className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline ml-auto"
+                      >
+                        Hapus Semua
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                <textarea
-                  rows={3}
-                  placeholder="Tindak lanjut penyelesaian: BA telah ditandatangani, file dsb dikirim ke AR tgl ..., pembayaran PPh pengalihan, dll..."
-                  value={formData.penyelesaian}
-                  onChange={(e) =>
-                    setFormData({ ...formData, penyelesaian: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100 leading-relaxed"
-                />
+                {/* Textarea Catatan Tambahan */}
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                    Catatan Tambahan / Keterangan Penyelesaian:
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Tuliskan catatan tambahan (contoh: BA telah ditandatangani, file dsb dikirim ke AR tgl ..., pembayaran PPh pengalihan, dll)..."
+                    value={penyelesaianNotes}
+                    onChange={(e) => setPenyelesaianNotes(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100 leading-relaxed"
+                  />
+                </div>
               </div>
 
               {/* Upload Invoice (Wajib PDF) */}
