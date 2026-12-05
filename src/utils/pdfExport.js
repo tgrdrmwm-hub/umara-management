@@ -16,6 +16,7 @@ export function buildPayrollPdfHtml({
   selectedMonth = "",
   periodLabel = "",
   items = [],
+  signatureQrUrl = "/qr-ttd-owner.png",
 }) {
   const totalGajiPokok = items.reduce((s, i) => s + (i.gajiPokok || 0), 0);
   const totalUangMakan = items.reduce((s, i) => s + (i.uangMakan || 0), 0);
@@ -239,10 +240,16 @@ export function buildPayrollPdfHtml({
       text-align: center;
       width: 190px;
     }
-    .sign-space {
-      height: 44px;
-      border-bottom: 1px solid #94a3b8;
-      margin: 6px 0 4px;
+    .sign-qr {
+      display: block;
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      margin: 6px auto 4px;
+    }
+    .sign-name {
+      border-top: 1px solid #94a3b8;
+      padding-top: 4px;
     }
     @media print {
       @page { size: A4 landscape; margin: 10mm; }
@@ -321,17 +328,45 @@ export function buildPayrollPdfHtml({
     </div>
     <div class="sign-box">
       <div>Disetujui Oleh,</div>
-      <div class="sign-space"></div>
-      <div><strong>Umatun Markhumah</strong> (Owner)</div>
+      <img class="sign-qr" src="${escapeHtml(signatureQrUrl)}" alt="QR Tanda Tangan Owner" onerror="this.style.display='none'" />
+      <div class="sign-name"><strong>Umatun Markhumah</strong> (Owner)</div>
     </div>
   </div>
 
   <script>
     window.onload = function () {
+      var imgs = Array.prototype.slice.call(document.images || []);
+      var pending = imgs.filter(function (img) { return !img.complete; });
+      function triggerPrint() {
+        setTimeout(function () {
+          window.focus();
+          window.print();
+        }, 150);
+      }
+      if (pending.length === 0) {
+        triggerPrint();
+        return;
+      }
+      var left = pending.length;
+      var done = false;
+      function onFinish() {
+        if (done) return;
+        left -= 1;
+        if (left <= 0) {
+          done = true;
+          triggerPrint();
+        }
+      }
+      pending.forEach(function (img) {
+        img.addEventListener("load", onFinish);
+        img.addEventListener("error", onFinish);
+      });
       setTimeout(function () {
-        window.focus();
-        window.print();
-      }, 250);
+        if (!done) {
+          done = true;
+          triggerPrint();
+        }
+      }, 2500);
     };
   </script>
 </body>
@@ -342,7 +377,11 @@ export function buildPayrollPdfHtml({
  * Opens a clean print-ready landscape PDF preview window for the payroll table.
  */
 export function exportPayrollPdf(options) {
-  const html = buildPayrollPdfHtml(options);
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const html = buildPayrollPdfHtml({
+    ...options,
+    signatureQrUrl: options.signatureQrUrl || `${origin}/qr-ttd-owner.png`,
+  });
   const printWindow = window.open("", "_blank", "width=1200,height=820");
   if (!printWindow) {
     return false;

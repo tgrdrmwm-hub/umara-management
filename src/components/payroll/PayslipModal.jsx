@@ -293,24 +293,33 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
 
             {/* Kolom Tanda Tangan */}
             <div className="grid grid-cols-2 gap-8 pt-8 mt-6 text-xs text-center border-t border-slate-200">
-              <div>
-                <p className="text-slate-500 mb-16">Penerima,</p>
-                <p className="font-bold text-slate-900 border-b border-slate-400 inline-block px-8 pb-1">
-                  {item.staffName}
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">{item.jobTitle}</p>
+              <div className="flex flex-col justify-between">
+                <p className="text-slate-500">Penerima,</p>
+                <div className="mt-16">
+                  <p className="font-bold text-slate-900 border-b border-slate-400 inline-block px-8 pb-1">
+                    {item.staffName}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">{item.jobTitle}</p>
+                </div>
               </div>
 
-              <div>
-                <p className="text-slate-500 mb-16">
+              <div className="flex flex-col justify-between">
+                <p className="text-slate-500">
                   Surakarta, {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                   <br />
                   <span className="font-semibold text-slate-700">UMARA TAX CONSULTANT</span>
                 </p>
-                <p className="font-bold text-slate-900 border-b border-slate-400 inline-block px-8 pb-1">
-                  Umatun Markhumah
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Direktur / Owner</p>
+                <div className="mt-2">
+                  <img
+                    src="/qr-ttd-owner.png"
+                    alt="QR Tanda Tangan Owner"
+                    className="mx-auto my-2 h-16 w-16 object-contain"
+                  />
+                  <p className="font-bold text-slate-900 border-b border-slate-400 inline-block px-8 pb-1">
+                    Umatun Markhumah
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Direktur / Owner</p>
+                </div>
               </div>
             </div>
           </div>
