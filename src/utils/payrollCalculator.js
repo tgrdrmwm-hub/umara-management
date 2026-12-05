@@ -234,12 +234,33 @@ export function terbilang(angka) {
 }
 
 /**
- * Filter data presensi untuk staf tertentu pada bulan yang dipilih
+ * Mengembalikan rentang tanggal cutoff penggajian Umara untuk bulan target `YYYY-MM`:
+ * dari tanggal 27 bulan sebelumnya s/d tanggal 26 bulan target.
+ */
+export function getPayrollCutoffRange(yearMonth = "") {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || "").trim());
+  if (!match) return null;
+  const year = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  if (month < 1 || month > 12) return null;
+
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  return {
+    startDate: `${prevYear}-${String(prevMonth).padStart(2, "0")}-27`,
+    endDate: `${year}-${String(month).padStart(2, "0")}-26`,
+  };
+}
+
+/**
+ * Filter data presensi untuk staf tertentu pada periode cutoff bulan yang dipilih
+ * (tgl 27 bulan sebelumnya s/d tgl 26 bulan target)
  * @param {Array} attendanceList - seluruh riwayat attendance
  * @param {string} staffIdentifier - nama atau id staf
- * @param {string} yearMonth - format 'YYYY-MM' (contoh: '2026-10')
+ * @param {string} yearMonth - format 'YYYY-MM' (contoh: '2026-11' => 2026-10-27 s/d 2026-11-26)
  */
 export function filterStaffAttendance(attendanceList = [], staffIdentifier = "", yearMonth = "") {
+  const cutoffRange = getPayrollCutoffRange(yearMonth);
   const identifiers = (Array.isArray(staffIdentifier) ? staffIdentifier : [staffIdentifier])
     .filter(Boolean)
     .map((s) => String(s).toLowerCase().trim());
@@ -254,7 +275,11 @@ export function filterStaffAttendance(attendanceList = [], staffIdentifier = "",
 
   return attendanceList.filter((att) => {
     if (!att.date) return false;
-    if (yearMonth && !att.date.startsWith(yearMonth)) return false;
+    if (cutoffRange) {
+      if (att.date < cutoffRange.startDate || att.date > cutoffRange.endDate) return false;
+    } else if (yearMonth && !att.date.startsWith(yearMonth)) {
+      return false;
+    }
 
     const attStaff = String(att.staff || "").toLowerCase().trim();
     if (!attStaff) return false;

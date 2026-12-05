@@ -34,6 +34,7 @@ import {
   WORK_DAYS_PER_MONTH,
   formatRupiah,
   filterStaffAttendance,
+  getPayrollCutoffRange,
   calculateStaffSalary,
   getCanonicalStaffKey,
   findDefaultStaffAssignment,
@@ -456,6 +457,20 @@ export function PayrollPage() {
               onChange={(e) => setSelectedMonth(e.target.value)}
               className="text-xs font-bold text-slate-800 dark:text-slate-100 bg-transparent outline-none cursor-pointer"
             />
+            {(() => {
+              const range = getPayrollCutoffRange(selectedMonth);
+              if (!range) return null;
+              const fmt = (d) =>
+                new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", {
+                  day: "numeric",
+                  month: "short",
+                });
+              return (
+                <span className="text-[11px] font-medium text-slate-400 border-l border-slate-200 dark:border-white/10 pl-2">
+                  {fmt(range.startDate)} – {fmt(range.endDate)}
+                </span>
+              );
+            })()}
           </div>
 
           <Button
@@ -611,7 +626,7 @@ export function PayrollPage() {
                 <th className="py-2.5 px-3 text-center min-w-[125px]">
                   <div>Presensi Bulan Ini</div>
                   <div className="text-[10px] font-normal text-slate-400 dark:text-slate-400">
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">H</span>: Hadir • <span className="text-rose-600 dark:text-rose-400 font-semibold">T</span>: Telat • <span className="font-semibold">d</span>: Hari
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">H</span>: Hadir • <span className="text-rose-600 dark:text-rose-400 font-semibold">T</span>: Telat • <span className="text-sky-600 dark:text-sky-400 font-semibold">I</span>: Izin
                   </div>
                 </th>
                 <th className="py-3 px-3 text-right">Gaji Pokok</th>
@@ -742,9 +757,9 @@ export function PayrollPage() {
                         <div className="inline-flex items-center gap-1.5 font-mono text-xs">
                           <span
                             className="text-emerald-700 dark:text-emerald-400 font-bold"
-                            title="Hadir Tepat Waktu"
+                            title={`Hadir / Total Masuk (${item.hariTepatWaktu} tepat waktu)`}
                           >
-                            {item.hariTepatWaktu}H
+                            {item.hariMasuk}H
                           </span>
                           <span className="text-slate-300">/</span>
                           <span
@@ -758,8 +773,15 @@ export function PayrollPage() {
                             {item.hariTerlambat}T
                           </span>
                           <span className="text-slate-300">/</span>
-                          <span className="text-slate-500" title="Total Masuk">
-                            {item.hariMasuk}d
+                          <span
+                            className={`font-bold ${item.hariIzin > 0 ? "text-sky-600 dark:text-sky-400" : "text-slate-400"}`}
+                            title={
+                              item.hariIzin > 0
+                                ? `Izin ${item.hariIzin} hari`
+                                : "Tidak ada izin"
+                            }
+                          >
+                            {item.hariIzin}I
                           </span>
                         </div>
                         <div className="text-[10px] text-slate-400">
