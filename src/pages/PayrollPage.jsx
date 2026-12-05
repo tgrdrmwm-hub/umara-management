@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   Clock,
   Award,
-  FileSpreadsheet,
   Users,
   Building,
   HelpCircle,
@@ -39,6 +38,7 @@ import {
   getCanonicalStaffKey,
   findDefaultStaffAssignment,
 } from "../utils/payrollCalculator";
+import { exportPayrollPdf } from "../utils/pdfExport";
 import {
   fetchSalarySettings,
   updateStaffSalarySetting,
@@ -360,59 +360,32 @@ export function PayrollPage() {
     }
   };
 
-  // Ekspor Rekap Penggajian ke format CSV / Excel
-  const handleExportCSV = () => {
-    const headers = [
-      "Nama Staff",
-      "Jabatan",
-      "Skenario Gaji",
-      "Simbol Jabatan",
-      "Hari Masuk",
-      "Hari Tepat Waktu",
-      "Hari Terlambat",
-      "Gaji Pokok",
-      "Uang Makan",
-      "Uang Transport",
-      "Uang Tertib",
-      "Uang Jabatan",
-      "Jam Lembur",
-      "Uang Lembur",
-      "Bonus",
-      "Potongan",
-      "Total Gaji Bersih",
-      "Catatan",
-    ];
+  // Ekspor Rekap Penggajian ke format PDF rapi (A4 Landscape)
+  const handleExportPdf = () => {
+    if (filteredPayroll.length === 0) {
+      return toast.error("Tidak ada data gaji untuk diekspor.");
+    }
+    const cutoff = getPayrollCutoffRange(selectedMonth);
+    const fmtDate = (d) =>
+      new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    const periodLabel = cutoff
+      ? `Periode ${selectedMonth} (${fmtDate(cutoff.startDate)} – ${fmtDate(cutoff.endDate)})`
+      : `Periode ${selectedMonth}`;
 
-    const rows = filteredPayroll.map((item) => [
-      `"${item.staffName}"`,
-      `"${item.jobTitle}"`,
-      `"${item.scenarioName}"`,
-      `"${item.positionSymbol}"`,
-      item.hariMasuk,
-      item.hariTepatWaktu,
-      item.hariTerlambat,
-      item.gajiPokok,
-      item.uangMakan,
-      item.uangTransport,
-      item.uangTertib,
-      item.uangJabatan,
-      item.jamLembur,
-      item.uangLembur,
-      item.bonus,
-      item.deductions,
-      item.totalGaji,
-      `"${item.notes || ""}"`,
-    ]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Rekap_Gaji_Umara_${selectedMonth}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Rekap gaji berhasil diekspor ke CSV");
+    const opened = exportPayrollPdf({
+      selectedMonth,
+      periodLabel,
+      items: filteredPayroll,
+    });
+    if (!opened) {
+      toast.error("Popup diblokir browser. Izinkan popup untuk mencetak/simpan PDF.");
+      return;
+    }
+    toast.success("Pratinjau PDF siap — pilih 'Save as PDF' untuk menyimpan.");
   };
 
   return (
@@ -485,11 +458,11 @@ export function PayrollPage() {
 
           <Button
             size="sm"
-            onClick={handleExportCSV}
+            onClick={handleExportPdf}
             className="gap-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
           >
-            <FileSpreadsheet className="h-4 w-4" />
-            <span>Ekspor Excel/CSV</span>
+            <Printer className="h-4 w-4" />
+            <span>Ekspor PDF</span>
           </Button>
         </div>
       </motion.div>
