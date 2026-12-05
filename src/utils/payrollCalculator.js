@@ -316,38 +316,48 @@ export function filterStaffAttendance(attendanceList = [], staffIdentifier = "",
   });
 }
 
+function parseTimeMinutes(timeStr) {
+  if (!timeStr) return null;
+  const parts = String(timeStr).trim().split(":");
+  if (parts.length < 2) return null;
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
 /**
- * Menghitung jam lembur otomatis dari jam pulang presensi sesuai aturan Umara:
- * - Senin–Jumat: pulang >= 18:00 dihitung mulai 17:00 (kelipatan 1 jam penuh)
- * - Sabtu: pulang >= 15:00 dihitung mulai 14:00 (kelipatan 1 jam penuh)
- * - Minggu: 0 (kecuali diinput manual)
+ * Menghitung jam lembur otomatis dari presensi sesuai aturan Umara:
+ * - Jam kerja mulai dihitung paling cepat dari 07:45.
+ * - Senin–Jumat: wajib 9 jam 15 menit (555 mnt) & pulang >= 18:00; kelebihan dibulatkan 1 jam penuh.
+ * - Sabtu: wajib 6 jam 15 menit (375 mnt) & pulang >= 15:00; kelebihan dibulatkan 1 jam penuh.
+ * - Minggu: 0 (kecuali diinput manual).
  */
 export function estimateOvertimeFromAttendance(staffAttendance = []) {
+  const EARLIEST_START_MIN = 7 * 60 + 45; // 07:45
+  const WEEKDAY_REQUIRED_MIN = 9 * 60 + 15; // 9 jam 15 menit (07:45 - 17:00)
+  const SATURDAY_REQUIRED_MIN = 6 * 60 + 15; // 6 jam 15 menit (07:45 - 14:00)
+
   let overtimeHours = 0;
   staffAttendance.forEach((att) => {
-    if (!att.checkOut || !att.date) return;
+    if (!att.checkIn || !att.checkOut || !att.date) return;
     const dateParts = String(att.date).split("-").map(Number);
     if (dateParts.length !== 3 || dateParts.some(Number.isNaN)) return;
     const dayOfWeek = new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2])).getUTCDay();
     if (dayOfWeek === 0) return;
 
-    const parts = att.checkOut.split(":");
-    if (parts.length >= 2) {
-      const outHour = parseInt(parts[0], 10);
-      const outMin = parseInt(parts[1], 10);
-      const totalMinutes = outHour * 60 + outMin;
+    const inMinutes = parseTimeMinutes(att.checkIn);
+    const outMinutes = parseTimeMinutes(att.checkOut);
+    if (inMinutes === null || outMinutes === null) return;
 
-      if (dayOfWeek === 6) {
-        // Sabtu: pulang >= 15:00 (900 menit), dihitung dari 14:00 (840 menit)
-        if (totalMinutes >= 900) {
-          overtimeHours += Math.floor((totalMinutes - 840) / 60);
-        }
-      } else {
-        // Senin–Jumat: pulang >= 18:00 (1080 menit), dihitung dari 17:00 (1020 menit)
-        if (totalMinutes >= 1080) {
-          overtimeHours += Math.floor((totalMinutes - 1020) / 60);
-        }
-      }
+    const effectiveIn = Math.max(inMinutes, EARLIEST_START_MIN);
+    const isSaturday = dayOfWeek === 6;
+    const minCheckOut = isSaturday ? 15 * 60 : 18 * 60;
+    const requiredDuration = isSaturday ? SATURDAY_REQUIRED_MIN : WEEKDAY_REQUIRED_MIN;
+    const extraMinutes = outMinutes - effectiveIn - requiredDuration;
+
+    if (outMinutes >= minCheckOut && extraMinutes >= 60) {
+      overtimeHours += Math.floor(extraMinutes / 60);
     }
   });
   return overtimeHours;

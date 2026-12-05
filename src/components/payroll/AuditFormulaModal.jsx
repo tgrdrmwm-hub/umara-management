@@ -188,7 +188,7 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
                 <br />
                 • Basis Upah per Jam = {formatRupiah(item.upahDasarLembur)} / 173 = <strong className="text-slate-800 dark:text-slate-200">{formatRupiah(item.rateLemburPerJam)} / jam</strong>.
                 <br />
-                • Total Jam Lembur: <strong className="text-slate-800 dark:text-slate-200">{item.jamLembur} Jam</strong> (Senin–Jumat dihitung dari 17:00 jika pulang ≥ 18:00; Sabtu dari 14:00 jika pulang ≥ 15:00).
+                • Total Jam Lembur: <strong className="text-slate-800 dark:text-slate-200">{item.jamLembur} Jam</strong> (dihitung dari durasi kerja setelah memenuhi 9 jam 15 menit mulai 07:45 &amp; pulang ≥ 18:00; Sabtu wajib 6 jam 15 menit &amp; pulang ≥ 15:00, dibulatkan per 1 jam penuh).
                 <br />
                 • <strong>Perhitungan:</strong> {item.jamLembur} jam x {formatRupiah(item.rateLemburPerJam)} = {formatRupiah(item.uangLembur)}
               </p>
