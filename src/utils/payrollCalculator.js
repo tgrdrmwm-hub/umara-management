@@ -482,10 +482,11 @@ export function calculateStaffSalary({
 
   staffAttendance.forEach((att) => {
     const rawStatus = (att.status || "").toLowerCase().trim();
-    // Aturan kantor Umara: check-in setelah jam 08:00 terhitung terlambat
+    // Prioritaskan status eksplisit dari data presensi (Hadir / Terlambat / Izin);
+    // fallback ke check-in > 08:00 hanya jika status belum diisi.
     const checkInStr = (att.checkIn || "").trim();
     const isLateByCheckIn = Boolean(checkInStr && checkInStr.slice(0, 5) > "08:00");
-    const isLate = rawStatus === "terlambat" || (rawStatus === "hadir" && isLateByCheckIn);
+    const isLate = rawStatus === "terlambat" || (!rawStatus && isLateByCheckIn);
 
     if (isLate) {
       hariTerlambat++;
