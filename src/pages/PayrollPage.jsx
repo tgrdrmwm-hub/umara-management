@@ -212,6 +212,7 @@ export function PayrollPage() {
         targetYearMonth: selectedMonth,
         staffAttendance: staffAtt,
         manualOvertimeHours: adjustment.manualOvertimeHours !== undefined ? adjustment.manualOvertimeHours : null,
+        manualLateLongHours: adjustment.manualLateLongHours !== undefined ? adjustment.manualLateLongHours : null,
         bonus: adjustment.bonus || 0,
         deductions: adjustment.deductions || 0,
         notes: adjustment.notes || "",
@@ -832,9 +833,14 @@ export function PayrollPage() {
                         <div className="font-black text-sm text-emerald-600 dark:text-emerald-400">
                           {formatRupiah(item.totalGaji)}
                         </div>
-                        {(item.bonus > 0 || item.deductions > 0) && (
+                        {(item.bonus > 0 || item.deductions > 0 || (item.potonganTerlambatLama || 0) > 0) && (
                           <div className="text-[10px] text-slate-400">
                             {item.bonus > 0 && `+${formatRupiah(item.bonus)} `}
+                            {(item.potonganTerlambatLama || 0) > 0 && (
+                              <span className="text-rose-500">
+                                -{formatRupiah(item.potonganTerlambatLama)} ({item.jamTerlambatLama}j telat lama){" "}
+                              </span>
+                            )}
                             {item.deductions > 0 && `-${formatRupiah(item.deductions)}`}
                           </div>
                         )}
@@ -941,6 +947,8 @@ export function PayrollPage() {
                   • Uang Tertib: Rp 260.000 (<strong>jika terlambat 1x saja: uang tertib HANGUS jadi Rp 0</strong>).
                   <br />
                   • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
+                  <br />
+                  • Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 
@@ -958,6 +966,8 @@ export function PayrollPage() {
                   • Uang Tertib: Rp 260.000 (jika terlambat 1x saja: uang tertib HANGUS).
                   <br />
                   • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
+                  <br />
+                  • Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 
@@ -975,6 +985,8 @@ export function PayrollPage() {
                   • Uang Tertib: Rp 260.000 (jika terlambat 1x saja: uang tertib HANGUS).
                   <br />
                   • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
+                  <br />
+                  • Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 

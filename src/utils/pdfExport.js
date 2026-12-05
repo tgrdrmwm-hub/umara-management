@@ -26,7 +26,7 @@ export function buildPayrollPdfHtml({
   const totalJamLembur = items.reduce((s, i) => s + (i.jamLembur || 0), 0);
   const totalUangLembur = items.reduce((s, i) => s + (i.uangLembur || 0), 0);
   const totalBonus = items.reduce((s, i) => s + (i.bonus || 0), 0);
-  const totalDeductions = items.reduce((s, i) => s + (i.deductions || 0), 0);
+  const totalDeductions = items.reduce((s, i) => s + (i.deductions || 0) + (i.potonganTerlambatLama || 0), 0);
   const totalTakeHomePay = items.reduce((s, i) => s + (i.totalGaji || 0), 0);
 
   const printedAt = new Date().toLocaleDateString("id-ID", {
@@ -37,10 +37,13 @@ export function buildPayrollPdfHtml({
 
   const rowsHtml = items
     .map((item, idx) => {
-      const hasAdj = (item.bonus || 0) > 0 || (item.deductions || 0) > 0;
+      const hasAdj = (item.bonus || 0) > 0 || (item.deductions || 0) > 0 || (item.potonganTerlambatLama || 0) > 0;
       const adjHtml = hasAdj
         ? [
             item.bonus > 0 ? `<span class="pos">+${escapeHtml(formatRupiah(item.bonus))}</span>` : "",
+            (item.potonganTerlambatLama || 0) > 0
+              ? `<span class="neg">-${escapeHtml(formatRupiah(item.potonganTerlambatLama))}</span><div class="sub">${item.jamTerlambatLama || 0}j telat lama</div>`
+              : "",
             item.deductions > 0 ? `<span class="neg">-${escapeHtml(formatRupiah(item.deductions))}</span>` : "",
           ]
             .filter(Boolean)
@@ -324,7 +327,7 @@ export function buildPayrollPdfHtml({
 
   <div class="footer-sign">
     <div>
-      Keterangan Presensi: <strong>H</strong> = Total Hari Masuk, <strong>T</strong> = Terlambat, <strong>I</strong> = Izin.
+      Keterangan Presensi: <strong>H</strong> = Total Hari Masuk, <strong>T</strong> = Terlambat, <strong>I</strong> = Izin. Potongan Terlambat Lama = <strong>Rp 10.000 / jam</strong>.
     </div>
     <div class="sign-box">
       <div>Disetujui Oleh,</div>

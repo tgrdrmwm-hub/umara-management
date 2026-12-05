@@ -1,5 +1,9 @@
 import { supabase } from "./supabase";
-import { DEFAULT_STAFF_ASSIGNMENTS } from "../utils/payrollCalculator";
+import {
+  DEFAULT_STAFF_ASSIGNMENTS,
+  parseLateLongFromNotes,
+  formatNotesWithLateLong,
+} from "../utils/payrollCalculator";
 
 const STORAGE_SETTINGS_KEY = "umara_payroll_staff_settings_v1";
 const STORAGE_RECORDS_KEY = "umara_payroll_monthly_records_v1";
@@ -160,6 +164,8 @@ export async function updateStaffSalarySetting(staffKey, values) {
   return updated;
 }
 
+export { parseLateLongFromNotes, formatNotesWithLateLong };
+
 /**
  * Ambil penyesuaian gaji per bulan
  * Format key record: `${month}_${staffKey}` (contoh: '2026-10_anna')
@@ -186,12 +192,15 @@ export async function fetchMonthlyPayrollRecords(month) {
     if (!error && data && data.length > 0) {
       data.forEach((row) => {
         const staffKey = String(row.staff_name).toLowerCase().trim();
+        const parsedNotes = parseLateLongFromNotes(row.notes);
+        const hasCol = row.jam_terlambat_lama !== undefined && row.jam_terlambat_lama !== null;
         monthRecords[staffKey] = {
           dbStaffName: row.staff_name,
           manualOvertimeHours: row.jam_lembur,
+          manualLateLongHours: hasCol ? Number(row.jam_terlambat_lama) : parsedNotes.lateLongHours,
           bonus: row.bonus,
           deductions: row.potongan,
-          notes: row.notes,
+          notes: parsedNotes.cleanNotes,
           status: row.status,
           scenario: row.scenario,
           symbol: row.position_symbol,
@@ -223,7 +232,8 @@ export async function saveMonthlyAdjustment(month, staffKey, staffName, adjustme
   if (supabase) {
     try {
       const targetStaffName = merged.dbStaffName || staffName || staffKey;
-      const payload = {
+      const cleanNotes = parseLateLongFromNotes(merged.notes).cleanNotes;
+      const basePayload = {
         month,
         staff_name: targetStaffName,
         scenario: merged.scenario || "tahap_1",
@@ -231,14 +241,32 @@ export async function saveMonthlyAdjustment(month, staffKey, staffName, adjustme
         jam_lembur: Number(merged.manualOvertimeHours || 0),
         bonus: Number(merged.bonus || 0),
         potongan: Number(merged.deductions || 0),
-        notes: merged.notes || null,
+        notes: cleanNotes || null,
         status: merged.status || "Draft",
         updated_at: new Date().toISOString(),
       };
 
-      await supabase
+      const { error: upsertErr } = await supabase
         .from("payroll_records")
-        .upsert(payload, { onConflict: "month,staff_name" });
+        .upsert(
+          {
+            ...basePayload,
+            jam_terlambat_lama: Number(merged.manualLateLongHours || 0),
+          },
+          { onConflict: "month,staff_name" },
+        );
+
+      if (upsertErr) {
+        await supabase
+          .from("payroll_records")
+          .upsert(
+            {
+              ...basePayload,
+              notes: formatNotesWithLateLong(cleanNotes, merged.manualLateLongHours) || null,
+            },
+            { onConflict: "month,staff_name" },
+          );
+      }
     } catch (err) {
       console.warn("Sync to Supabase payroll_records warning:", err);
     }

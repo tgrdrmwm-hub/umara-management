@@ -125,7 +125,7 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                 <span>REKAPITULASI PRESENSI BULAN INI:</span>
                 <span className="font-normal text-slate-500">Standar Kerja: 26 Hari</span>
               </div>
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                 <div className="bg-white p-2 rounded border border-slate-200">
                   <div className="text-slate-500 text-[11px]">Total Masuk</div>
                   <div className="font-bold text-slate-800 text-sm">{item.hariMasuk} Hari</div>
@@ -137,6 +137,10 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                 <div className={`bg-white p-2 rounded border ${item.hariTerlambat > 0 ? "border-rose-300 text-rose-800" : "border-slate-200 text-slate-800"}`}>
                   <div className="text-[11px] text-slate-500">Terlambat</div>
                   <div className="font-bold text-sm">{item.hariTerlambat} Hari</div>
+                </div>
+                <div className={`bg-white p-2 rounded border ${(item.jamTerlambatLama || 0) > 0 ? "border-rose-300 text-rose-800" : "border-slate-200 text-slate-800"}`}>
+                  <div className="text-[11px] text-slate-500">Terlambat Lama</div>
+                  <div className="font-bold text-sm">{item.jamTerlambatLama || 0} Jam</div>
                 </div>
                 <div className="bg-white p-2 rounded border border-slate-200">
                   <div className="text-slate-500 text-[11px]">Lembur</div>
@@ -248,21 +252,36 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
               </div>
 
               {/* Potongan jika ada */}
-              {item.deductions > 0 && (
+              {((item.potonganTerlambatLama || 0) > 0 || item.deductions > 0) && (
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-rose-800 bg-rose-50 px-3 py-1.5 rounded-t border-t border-x border-rose-300">
                     B. POTONGAN
                   </h4>
                   <table className="w-full text-xs border border-rose-300 border-collapse">
                     <tbody>
-                      <tr className="border-b border-rose-200">
-                        <td className="p-2.5 font-medium text-rose-700">
-                          Potongan Lain / Kasbon
-                        </td>
-                        <td className="p-2.5 text-right font-bold text-rose-700 w-36">
-                          -{formatRupiah(item.deductions)}
-                        </td>
-                      </tr>
+                      {(item.potonganTerlambatLama || 0) > 0 && (
+                        <tr className="border-b border-rose-200">
+                          <td className="p-2.5 font-medium text-rose-700">
+                            Potongan Terlambat Lama
+                            <span className="block text-[11px] text-rose-500">
+                              {item.jamTerlambatLama || 0} jam x {formatRupiah(item.ratePotonganTerlambatLama || 10000)}
+                            </span>
+                          </td>
+                          <td className="p-2.5 text-right font-bold text-rose-700 w-36">
+                            -{formatRupiah(item.potonganTerlambatLama)}
+                          </td>
+                        </tr>
+                      )}
+                      {item.deductions > 0 && (
+                        <tr className="border-b border-rose-200">
+                          <td className="p-2.5 font-medium text-rose-700">
+                            Potongan Lain / Kasbon
+                          </td>
+                          <td className="p-2.5 text-right font-bold text-rose-700 w-36">
+                            -{formatRupiah(item.deductions)}
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>

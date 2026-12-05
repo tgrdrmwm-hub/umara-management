@@ -4,6 +4,24 @@
  */
 
 export const WORK_DAYS_PER_MONTH = 26;
+export const LATE_LONG_PENALTY_PER_HOUR = 10000;
+
+export function parseLateLongFromNotes(rawNotes = "") {
+  const text = String(rawNotes || "");
+  const match = /\[TELAT_LAMA:(\d+(?:\.\d+)?)\]/i.exec(text);
+  const cleanNotes = text.replace(/\s*\[TELAT_LAMA:\d+(?:\.\d+)?\]\s*/gi, " ").trim();
+  return {
+    cleanNotes,
+    lateLongHours: match ? Number(match[1]) : undefined,
+  };
+}
+
+export function formatNotesWithLateLong(cleanNotes = "", lateLongHours = null) {
+  const stripped = parseLateLongFromNotes(cleanNotes).cleanNotes;
+  if (lateLongHours === null || lateLongHours === undefined) return stripped;
+  const tag = `[TELAT_LAMA:${Number(lateLongHours) || 0}]`;
+  return stripped ? `${stripped} ${tag}` : tag;
+}
 
 // Skenario Penggajian
 export const PAYROLL_SCENARIOS = {
@@ -364,6 +382,30 @@ export function estimateOvertimeFromAttendance(staffAttendance = []) {
 }
 
 /**
+ * Menghitung jam terlambat lama otomatis dari check-in presensi (kecuali Izin):
+ * - 09:00-09:59 => 1 jam, 10:00-10:59 => 2 jam, 11:00-11:59 => 3 jam,
+ * - 12:00-13:59 => 4 jam (potong jam istirahat), 14:00+ => 5+ jam.
+ */
+export function estimateLateLongHoursFromAttendance(staffAttendance = []) {
+  let lateLongHours = 0;
+  staffAttendance.forEach((att) => {
+    const rawStatus = (att.status || "").toLowerCase().trim();
+    if (["izin", "sakit", "remote"].includes(rawStatus)) return;
+    const inMinutes = parseTimeMinutes(att.checkIn);
+    if (inMinutes === null || inMinutes < 9 * 60) return;
+
+    if (inMinutes < 12 * 60) {
+      lateLongHours += Math.floor((inMinutes - 8 * 60) / 60);
+    } else if (inMinutes < 14 * 60) {
+      lateLongHours += 4;
+    } else {
+      lateLongHours += 5 + Math.floor((inMinutes - 14 * 60) / 60);
+    }
+  });
+  return lateLongHours;
+}
+
+/**
  * Menghitung masa kerja (tenure) staf berdasarkan tanggal bergabung sampai bulan target
  */
 export function calculateTenure(joinDateStr, targetYearMonth) {
@@ -499,8 +541,10 @@ export function determineScenarioFromJoinDate(joinDateStr, targetYearMonth) {
  *    - Rumus: 1/173 x (Gaji Pokok + Total Tunjangan) per jam.
  *    - Rate per jam: Math.round((baseSalary + standardAllowances) / 173).
  *    - Total = jamLembur * rateLemburPerJam.
- * 7. Total Bersih:
- *    - Gaji Pokok + Uang Makan + Uang Transport + Uang Tertib + Uang Jabatan + Uang Lembur + Bonus - Potongan.
+ * 7. Potongan Terlambat Lama:
+ *    - Rp 10.000 per jam keterlambatan lama (jamTerlambatLama x 10.000).
+ * 8. Total Bersih:
+ *    - Gaji Pokok + Uang Makan + Uang Transport + Uang Tertib + Uang Jabatan + Uang Lembur + Bonus - (Potongan Terlambat Lama + Potongan Lain).
  */
 export function calculateStaffSalary({
   staffKey = "",
@@ -513,6 +557,7 @@ export function calculateStaffSalary({
   targetYearMonth = "",
   staffAttendance = [],
   manualOvertimeHours = null,
+  manualLateLongHours = null,
   bonus = 0,
   deductions = 0,
   notes = "",
@@ -596,14 +641,22 @@ export function calculateStaffSalary({
 
   const uangLembur = Math.round(jamLembur * rateLemburPerJam);
 
-  // 7. Bonus & Potongan Tambahan
+  // 7. Potongan Terlambat Lama (Rp 10.000 / jam), Bonus & Potongan Tambahan
+  const jamTerlambatLama =
+    manualLateLongHours !== null && manualLateLongHours !== undefined
+      ? Math.max(0, Number(manualLateLongHours) || 0)
+      : estimateLateLongHoursFromAttendance(staffAttendance);
+  const ratePotonganTerlambatLama = LATE_LONG_PENALTY_PER_HOUR;
+  const potonganTerlambatLama = Math.round(jamTerlambatLama * ratePotonganTerlambatLama);
+
   const bonusVal = Number(bonus) || 0;
   const deductionsVal = Number(deductions) || 0;
+  const totalPotongan = potonganTerlambatLama + deductionsVal;
 
   // 8. Total Gaji Bersih (Take Home Pay)
   const totalGaji = Math.max(
     0,
-    gajiPokok + uangMakan + uangTransport + uangTertib + uangJabatan + uangLembur + bonusVal - deductionsVal
+    gajiPokok + uangMakan + uangTransport + uangTertib + uangJabatan + uangLembur + bonusVal - totalPotongan
   );
 
   return {
@@ -650,8 +703,12 @@ export function calculateStaffSalary({
     uangLembur,
     upahDasarLembur,
 
+    jamTerlambatLama,
+    ratePotonganTerlambatLama,
+    potonganTerlambatLama,
     bonus: bonusVal,
     deductions: deductionsVal,
+    totalPotongan,
     totalGaji,
     totalGajiTerbilang: terbilang(totalGaji),
     notes,
