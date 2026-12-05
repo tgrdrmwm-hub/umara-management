@@ -317,22 +317,36 @@ export function filterStaffAttendance(attendanceList = [], staffIdentifier = "",
 }
 
 /**
- * Menghitung jam lembur otomatis dari jam pulang presensi jika melebihi jam 18:00
- * Aturan: Lembur dihitung mulai dari jam 18:00 (setelah itu baru dihitung lembur).
+ * Menghitung jam lembur otomatis dari jam pulang presensi sesuai aturan Umara:
+ * - Senin–Jumat: pulang >= 18:00 dihitung mulai 17:00 (kelipatan 1 jam penuh)
+ * - Sabtu: pulang >= 15:00 dihitung mulai 14:00 (kelipatan 1 jam penuh)
+ * - Minggu: 0 (kecuali diinput manual)
  */
 export function estimateOvertimeFromAttendance(staffAttendance = []) {
   let overtimeHours = 0;
   staffAttendance.forEach((att) => {
-    if (!att.checkOut) return;
+    if (!att.checkOut || !att.date) return;
+    const dateParts = String(att.date).split("-").map(Number);
+    if (dateParts.length !== 3 || dateParts.some(Number.isNaN)) return;
+    const dayOfWeek = new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2])).getUTCDay();
+    if (dayOfWeek === 0) return;
+
     const parts = att.checkOut.split(":");
     if (parts.length >= 2) {
       const outHour = parseInt(parts[0], 10);
       const outMin = parseInt(parts[1], 10);
       const totalMinutes = outHour * 60 + outMin;
-      // Lembur dihitung mulai jam 18:00 (1080 menit). Setelah jam 18:00 baru dihitung lembur.
-      if (totalMinutes > 1080) {
-        const extraHours = (totalMinutes - 1080) / 60;
-        overtimeHours += Math.floor(extraHours * 2) / 2; // kelipatan 0.5 jam
+
+      if (dayOfWeek === 6) {
+        // Sabtu: pulang >= 15:00 (900 menit), dihitung dari 14:00 (840 menit)
+        if (totalMinutes >= 900) {
+          overtimeHours += Math.floor((totalMinutes - 840) / 60);
+        }
+      } else {
+        // Senin–Jumat: pulang >= 18:00 (1080 menit), dihitung dari 17:00 (1020 menit)
+        if (totalMinutes >= 1080) {
+          overtimeHours += Math.floor((totalMinutes - 1020) / 60);
+        }
       }
     }
   });
