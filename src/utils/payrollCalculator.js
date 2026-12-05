@@ -73,18 +73,18 @@ export const POSITION_SYMBOLS = {
   },
 };
 
-// Data Profil Awal Staff dari Spesifikasi
+// Data Profil Default Jabatan & Simbol Staff (digunakan sebagai fallback metadata)
 export const DEFAULT_STAFF_ASSIGNMENTS = {
   anna: {
     key: "anna",
-    name: "Bu Anna",
+    name: "Christiana dyah",
     jobTitle: "HRD & Tax Senior Staff",
     symbol: "D", // 800.000 (Tax Senior / HRD)
     scenario: "tahap_1",
   },
   aulia: {
     key: "aulia",
-    name: "Aulia",
+    name: "Aulia Septiana",
     jobTitle: "Tax Senior Staff",
     symbol: "D", // 800.000
     scenario: "tahap_1",
@@ -145,14 +145,47 @@ export const DEFAULT_STAFF_ASSIGNMENTS = {
     symbol: "A", // 250.000
     scenario: "tahap_1",
   },
-  anggun: {
-    key: "anggun",
-    name: "Anggun",
-    jobTitle: "Tax Staff",
-    symbol: "B", // 400.000
-    scenario: "tahap_1",
-  },
 };
+
+/**
+ * Mengambil key kanonik yang stabil untuk seorang staf (berbasis prefix email akun,
+ * fallback ke nama atau ID) agar tidak berubah saat staf mengubah nama tampilan.
+ */
+export function getCanonicalStaffKey(user) {
+  if (!user) return "";
+  const email = String(user.email || "").toLowerCase().trim();
+  const emailPrefix = email.includes("@") ? email.split("@")[0].trim() : "";
+  const nameKey = String(user.name || "").toLowerCase().trim();
+  return emailPrefix || nameKey || String(user.id || "");
+}
+
+/**
+ * Mencari metadata default (jabatan, simbol, skenario) dari DEFAULT_STAFF_ASSIGNMENTS
+ * berdasarkan key kanonik, prefix email, atau nama user.
+ */
+export function findDefaultStaffAssignment(user) {
+  if (!user) return null;
+  const email = String(user.email || "").toLowerCase().trim();
+  const emailPrefix = email.includes("@") ? email.split("@")[0].trim() : "";
+  const nameKey = String(user.name || "").toLowerCase().trim();
+
+  if (emailPrefix && DEFAULT_STAFF_ASSIGNMENTS[emailPrefix]) {
+    return DEFAULT_STAFF_ASSIGNMENTS[emailPrefix];
+  }
+  if (nameKey && DEFAULT_STAFF_ASSIGNMENTS[nameKey]) {
+    return DEFAULT_STAFF_ASSIGNMENTS[nameKey];
+  }
+
+  return (
+    Object.values(DEFAULT_STAFF_ASSIGNMENTS).find((def) => {
+      const defName = def.name.toLowerCase();
+      return (
+        defName === nameKey ||
+        (nameKey && (defName.includes(nameKey) || nameKey.includes(def.key)))
+      );
+    }) || null
+  );
+}
 
 /**
  * Format angka ke format Rupiah standar
@@ -227,16 +260,31 @@ export function filterStaffAttendance(attendanceList = [], staffIdentifier = "",
     if (!attStaff) return false;
 
     const attWithoutTitle = attStaff.replace(/^(bu|pak)\s+/i, "").trim();
+    const attFirstWord = attWithoutTitle.split(/\s+/)[0] || "";
 
     for (const v of variants) {
-      if (
-        attStaff === v ||
-        attWithoutTitle === v ||
-        attStaff.includes(v) ||
-        v.includes(attStaff) ||
-        (attWithoutTitle && (attWithoutTitle.includes(v) || v.includes(attWithoutTitle)))
-      ) {
+      if (attStaff === v || attWithoutTitle === v) {
         return true;
+      }
+      if (v.length >= 3) {
+        if (
+          attWithoutTitle.startsWith(`${v} `) ||
+          v.startsWith(`${attWithoutTitle} `)
+        ) {
+          return true;
+        }
+        // Dukung variasi panggilan pada nama depan saja (mis. "Septi" <-> "Septia Rahmadani"),
+        // tanpa mencocokkan nama belakang milik staf lain (mis. "Aulia Septiana").
+        if (!v.includes(" ") && v.length >= 4 && attFirstWord.startsWith(v)) {
+          return true;
+        }
+        if (
+          !attWithoutTitle.includes(" ") &&
+          attWithoutTitle.length >= 4 &&
+          v.split(/\s+/)[0].startsWith(attWithoutTitle)
+        ) {
+          return true;
+        }
       }
     }
     return false;

@@ -35,12 +35,15 @@ import {
   formatRupiah,
   filterStaffAttendance,
   calculateStaffSalary,
+  getCanonicalStaffKey,
+  findDefaultStaffAssignment,
 } from "../utils/payrollCalculator";
 import {
   fetchSalarySettings,
   updateStaffSalarySetting,
   fetchMonthlyPayrollRecords,
   saveMonthlyAdjustment,
+  resolveStaffMapEntry,
 } from "../services/payrollService";
 import { PayslipModal } from "../components/payroll/PayslipModal";
 import { AuditFormulaModal } from "../components/payroll/AuditFormulaModal";
@@ -103,57 +106,70 @@ export function PayrollPage() {
     };
   }, [selectedMonth]);
 
-  // Gabungkan daftar staf unik dari DB + default profil yang diminta pengguna
+  // Bangun daftar staf unik hanya dari database users yang aktif (non-owner, non-magang)
   const staffList = useMemo(() => {
     const list = [];
-    const seen = new Set();
+    const seenIds = new Set();
+    const seenEmails = new Set();
+    const usedKeys = new Set();
+    const defaultOrder = Object.keys(DEFAULT_STAFF_ASSIGNMENTS);
 
-    // 1. Masukkan default staff yang ditentukan
-    Object.entries(DEFAULT_STAFF_ASSIGNMENTS).forEach(([key, def]) => {
-      seen.add(key.toLowerCase());
-      // Cari jika ada user DB yang cocok
-      const matchedUser = dbUsers.find(
-        (u) =>
-          u.name?.toLowerCase().includes(key) ||
-          key.includes(u.name?.toLowerCase() || "") ||
-          u.email?.toLowerCase().includes(key),
-      );
-
-      list.push({
-        key,
-        name: def.name,
-        email: matchedUser?.email || `${key}@umaratax.com`,
-        dbUser: matchedUser || null,
-        defaultJobTitle: def.jobTitle,
-        defaultSymbol: def.symbol,
-        defaultScenario: def.scenario,
-      });
-    });
-
-    // 2. Masukkan staf dari database yang belum masuk (kecuali owner / magang tertentu jika ada)
     dbUsers.forEach((u) => {
       const uName = (u.name || "").trim();
       const uKey = uName.toLowerCase();
-      // Skip Bu Uma (Owner) dari daftar penerima gaji staff
+      const uRole = (u.role || "").toLowerCase().trim();
+      const uStatus = (u.status || "active").toLowerCase().trim();
+      const uEmail = (u.email || "").toLowerCase().trim();
+
+      // Skip Bu Uma (Owner), akun magang, serta user yang berstatus non-aktif
       if (
-        u.role === "owner" ||
+        uStatus !== "active" ||
+        uRole === "owner" ||
+        uRole === "magang" ||
         uKey.includes("owner") ||
-        uKey.includes("umatun")
+        uKey.includes("umatun") ||
+        uKey === "magang"
       ) {
         return;
       }
-      if (!seen.has(uKey)) {
-        seen.add(uKey);
-        list.push({
-          key: uKey,
-          name: uName || u.email?.split("@")[0] || "Staff",
-          email: u.email,
-          dbUser: u,
-          defaultJobTitle: u.role === "developer" ? "Developer IT" : "Tax Staff",
-          defaultSymbol: u.role === "developer" ? "D" : "B",
-          defaultScenario: "tahap_1",
-        });
+
+      // Deduplikasi berdasarkan ID dan email agar 1 akun hanya tampil 1 baris
+      if (u.id && seenIds.has(u.id)) return;
+      if (uEmail && seenEmails.has(uEmail)) return;
+      if (u.id) seenIds.add(u.id);
+      if (uEmail) seenEmails.add(uEmail);
+
+      let canonicalKey = getCanonicalStaffKey(u);
+      if (!canonicalKey || usedKeys.has(canonicalKey)) {
+        canonicalKey = uEmail || String(u.id) || uKey;
       }
+      usedKeys.add(canonicalKey);
+
+      const defaultDef = findDefaultStaffAssignment(u);
+      const displayName = uName || uEmail.split("@")[0] || "Staff";
+
+      list.push({
+        key: canonicalKey,
+        name: displayName,
+        email: u.email || "",
+        dbUser: u,
+        defaultKey: defaultDef?.key || "",
+        defaultName: defaultDef?.name || "",
+        defaultJobTitle:
+          defaultDef?.jobTitle || (uRole === "developer" ? "Developer IT" : "Tax Staff"),
+        defaultSymbol:
+          defaultDef?.symbol || (uRole === "developer" ? "D" : "B"),
+        defaultScenario: defaultDef?.scenario || "tahap_1",
+      });
+    });
+
+    list.sort((a, b) => {
+      const idxA = defaultOrder.indexOf(a.defaultKey || a.key);
+      const idxB = defaultOrder.indexOf(b.defaultKey || b.key);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.name.localeCompare(b.name, "id");
     });
 
     return list;
@@ -162,18 +178,25 @@ export function PayrollPage() {
   // Hitung Penggajian untuk seluruh staf
   const payrollCalculations = useMemo(() => {
     return staffList.map((staff) => {
-      const setting = staffSettings[staff.key] || {};
-      const adjustment = monthlyAdjustments[staff.key] || {};
+      const lookupKeys = [
+        staff.key,
+        staff.name,
+        staff.defaultKey,
+        staff.defaultName,
+        staff.email,
+      ];
+      const setting = resolveStaffMapEntry(staffSettings, lookupKeys) || {};
+      const adjustment = resolveStaffMapEntry(monthlyAdjustments, lookupKeys) || {};
 
       const joinDate = staff.dbUser?.joinDate || setting.joinDate || "";
       const scenarioId = setting.scenario || null; // auto-detect dari joinDate jika belum dipilih manual
       const positionSymbol = setting.symbol || staff.defaultSymbol || "A";
       const jobTitle = setting.jobTitle || staff.defaultJobTitle;
 
-      // Filter presensi untuk staf ini pada bulan terpilih (mencocokkan nama, key, dbUser name, dan email)
+      // Filter presensi untuk staf ini pada bulan terpilih (tanpa mencocokkan domain email)
       const staffAtt = filterStaffAttendance(
         allAttendance,
-        [staff.name, staff.key, staff.dbUser?.name, staff.email],
+        [staff.name, staff.key, staff.defaultKey, staff.defaultName],
         selectedMonth,
       );
 
@@ -197,6 +220,7 @@ export function PayrollPage() {
         ...calculated,
         staffEmail: staff.email,
         dbUser: staff.dbUser,
+        _staffMeta: staff,
       };
     });
   }, [staffList, staffSettings, monthlyAdjustments, allAttendance, selectedMonth]);
@@ -230,16 +254,37 @@ export function PayrollPage() {
     };
   }, [payrollCalculations]);
 
+  // Helper mengambil metadata staf & pengaturan eksisting untuk simpan konsisten
+  const getStaffSaveContext = (staffKey) => {
+    const staff = staffList.find((s) => s.key === staffKey);
+    const lookupKeys = staff
+      ? [staff.key, staff.name, staff.defaultKey, staff.defaultName, staff.email]
+      : [staffKey];
+    const existingSetting = resolveStaffMapEntry(staffSettings, lookupKeys);
+    return { staff, existingSetting };
+  };
+
   // Ubah Skenario Gaji Staf
   const handleScenarioChange = async (staffKey, newScenario) => {
     if (!canEditPayroll) {
       return toast.error("Akses ditolak: Hanya Owner dan Developer yang dapat mengubah skenario gaji.");
     }
     try {
+      const { staff, existingSetting } = getStaffSaveContext(staffKey);
       const updated = await updateStaffSalarySetting(staffKey, {
+        name: staff?.name || staffKey,
+        dbStaffName: existingSetting?.dbStaffName,
+        jobTitle: existingSetting?.jobTitle || staff?.defaultJobTitle,
+        symbol: existingSetting?.symbol || staff?.defaultSymbol || "A",
         scenario: newScenario,
       });
-      setStaffSettings((prev) => ({ ...prev, [staffKey]: updated }));
+      setStaffSettings((prev) => ({
+        ...prev,
+        [staffKey]: updated,
+        ...(updated.dbStaffName
+          ? { [String(updated.dbStaffName).toLowerCase().trim()]: updated }
+          : {}),
+      }));
       toast.success(`Skenario gaji berhasil diperbarui`);
     } catch (err) {
       toast.error("Gagal memperbarui skenario gaji");
@@ -252,10 +297,21 @@ export function PayrollPage() {
       return toast.error("Akses ditolak: Hanya Owner dan Developer yang dapat mengubah simbol jabatan.");
     }
     try {
+      const { staff, existingSetting } = getStaffSaveContext(staffKey);
       const updated = await updateStaffSalarySetting(staffKey, {
+        name: staff?.name || staffKey,
+        dbStaffName: existingSetting?.dbStaffName,
+        jobTitle: existingSetting?.jobTitle || staff?.defaultJobTitle,
+        scenario: existingSetting?.scenario || staff?.defaultScenario || "tahap_1",
         symbol: newSymbol,
       });
-      setStaffSettings((prev) => ({ ...prev, [staffKey]: updated }));
+      setStaffSettings((prev) => ({
+        ...prev,
+        [staffKey]: updated,
+        ...(updated.dbStaffName
+          ? { [String(updated.dbStaffName).toLowerCase().trim()]: updated }
+          : {}),
+      }));
       const symInfo = POSITION_SYMBOLS[newSymbol];
       toast.success(`Simbol jabatan ${newSymbol} (${formatRupiah(symInfo?.amount || 0)}) disimpan`);
     } catch (err) {
@@ -270,18 +326,32 @@ export function PayrollPage() {
     }
     if (!activeAdjustItem) return;
     try {
-      await saveMonthlyAdjustment(
+      const { staff } = getStaffSaveContext(activeAdjustItem.staffKey);
+      const lookupKeys = staff
+        ? [staff.key, staff.name, staff.defaultKey, staff.defaultName, staff.email]
+        : [activeAdjustItem.staffKey, activeAdjustItem.staffName];
+      const existingAdj = resolveStaffMapEntry(monthlyAdjustments, lookupKeys);
+
+      const saved = await saveMonthlyAdjustment(
         selectedMonth,
         activeAdjustItem.staffKey,
         activeAdjustItem.staffName,
-        values
+        {
+          ...values,
+          dbStaffName: existingAdj?.dbStaffName,
+          scenario: activeAdjustItem.scenarioId,
+          symbol: activeAdjustItem.positionSymbol,
+        }
       );
       setMonthlyAdjustments((prev) => ({
         ...prev,
         [activeAdjustItem.staffKey]: {
-          ...prev[activeAdjustItem.staffKey],
-          ...values,
+          ...existingAdj,
+          ...saved,
         },
+        ...(saved.dbStaffName
+          ? { [String(saved.dbStaffName).toLowerCase().trim()]: { ...existingAdj, ...saved } }
+          : {}),
       }));
       toast.success(`Penyesuaian gaji ${activeAdjustItem.staffName} berhasil disimpan`);
     } catch (err) {
