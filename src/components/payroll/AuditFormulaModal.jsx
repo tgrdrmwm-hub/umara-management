@@ -146,6 +146,10 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
                   <span className="text-rose-700 dark:text-rose-400 font-semibold">
                     Tercatat {item.hariTerlambat}x terlambat pada log presensi → Uang tertib tidak dapat dicairkan.
                   </span>
+                ) : item.isStandby24h ? (
+                  <span className="text-indigo-700 dark:text-indigo-400 font-semibold">
+                    Pekerjaan 24 jam standby → Bebas potongan keterlambatan datang (hanya potongan tunjangan makan &amp; transport). Uang tertib diterima penuh {formatRupiah(item.uangTertib)}.
+                  </span>
                 ) : (
                   <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                     Tertib sempurna 0x terlambat → Berhak menerima penuh Rp 260.000.
@@ -180,18 +184,24 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
               <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
                 <span>6. Uang Lembur (Overtime)</span>
                 <span className="font-bold text-slate-900 dark:text-white">
-                  {formatRupiah(item.uangLembur)}
+                  {item.isStandby24h ? "-" : formatRupiah(item.uangLembur)}
                 </span>
               </div>
-              <p className="mt-1 text-slate-600 dark:text-slate-400">
-                • <strong>Formula Ketenagakerjaan:</strong> 1/173 x (Gaji Pokok + Total Tunjangan Tetap Standar).
-                <br />
-                • Basis Upah per Jam = {formatRupiah(item.upahDasarLembur)} / 173 = <strong className="text-slate-800 dark:text-slate-200">{formatRupiah(item.rateLemburPerJam)} / jam</strong>.
-                <br />
-                • Total Jam Lembur: <strong className="text-slate-800 dark:text-slate-200">{item.jamLembur} Jam</strong> (dihitung dari durasi kerja setelah memenuhi 9 jam 15 menit mulai 07:45 &amp; pulang ≥ 18:00; Sabtu wajib 6 jam 15 menit &amp; pulang ≥ 15:00, dibulatkan per 1 jam penuh).
-                <br />
-                • <strong>Perhitungan:</strong> {item.jamLembur} jam x {formatRupiah(item.rateLemburPerJam)} = {formatRupiah(item.uangLembur)}
-              </p>
+              {item.isStandby24h ? (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • <strong className="text-indigo-700 dark:text-indigo-400">Ketentuan Khusus 24 Jam Standby:</strong> Uang lembur ditampilkan sebagai <strong>-</strong> dan tidak dihitung karena sifat pekerjaan 24 jam standby.
+                </p>
+              ) : (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • <strong>Formula Ketenagakerjaan:</strong> 1/173 x (Gaji Pokok + Total Tunjangan Tetap Standar).
+                  <br />
+                  • Basis Upah per Jam = {formatRupiah(item.upahDasarLembur)} / 173 = <strong className="text-slate-800 dark:text-slate-200">{formatRupiah(item.rateLemburPerJam)} / jam</strong>.
+                  <br />
+                  • Total Jam Lembur: <strong className="text-slate-800 dark:text-slate-200">{item.jamLembur} Jam</strong> (dihitung dari durasi kerja setelah memenuhi 9 jam 15 menit mulai 07:45 &amp; pulang ≥ 18:00; Sabtu wajib 6 jam 15 menit &amp; pulang ≥ 15:00, dibulatkan per 1 jam penuh).
+                  <br />
+                  • <strong>Perhitungan:</strong> {item.jamLembur} jam x {formatRupiah(item.rateLemburPerJam)} = {formatRupiah(item.uangLembur)}
+                </p>
+              )}
             </div>
 
             {/* 7. Potongan Terlambat Lama */}
@@ -199,16 +209,22 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
               <div className="flex items-center justify-between font-semibold text-rose-800 dark:text-rose-300">
                 <span>7. Potongan Terlambat Lama</span>
                 <span className="font-bold">
-                  -{formatRupiah(item.potonganTerlambatLama || 0)}
+                  {item.isStandby24h ? "Rp 0" : `-${formatRupiah(item.potonganTerlambatLama || 0)}`}
                 </span>
               </div>
-              <p className="mt-1 text-slate-600 dark:text-slate-400">
-                • Tarif potongan keterlambatan lama: <strong>{formatRupiah(item.ratePotonganTerlambatLama || 10000)} / jam</strong>.
-                <br />
-                • Total Jam Terlambat Lama: <strong className="text-slate-800 dark:text-slate-200">{item.jamTerlambatLama || 0} Jam</strong>.
-                <br />
-                • <strong>Perhitungan:</strong> {item.jamTerlambatLama || 0} jam x {formatRupiah(item.ratePotonganTerlambatLama || 10000)} = -{formatRupiah(item.potonganTerlambatLama || 0)}
-              </p>
+              {item.isStandby24h ? (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • <strong className="text-indigo-700 dark:text-indigo-400">Bebas Potongan Keterlambatan (24 Jam Standby):</strong> Tidak dikenakan potongan keterlambatan datang (Rp 0). Saat terlambat hanya berlaku potongan tunjangan makan &amp; transport.
+                </p>
+              ) : (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • Tarif potongan keterlambatan lama: <strong>{formatRupiah(item.ratePotonganTerlambatLama || 10000)} / jam</strong>.
+                  <br />
+                  • Total Jam Terlambat Lama: <strong className="text-slate-800 dark:text-slate-200">{item.jamTerlambatLama || 0} Jam</strong>.
+                  <br />
+                  • <strong>Perhitungan:</strong> {item.jamTerlambatLama || 0} jam x {formatRupiah(item.ratePotonganTerlambatLama || 10000)} = -{formatRupiah(item.potonganTerlambatLama || 0)}
+                </p>
+              )}
             </div>
           </div>
         </div>

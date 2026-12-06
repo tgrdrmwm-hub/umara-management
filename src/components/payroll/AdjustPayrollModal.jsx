@@ -29,13 +29,15 @@ export function AdjustPayrollModal({
 
   if (!isOpen || !payrollItem) return null;
 
+  const isStandby = Boolean(payrollItem.isStandby24h);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
       await onSave({
-        manualOvertimeHours: Number(jamLembur) || 0,
-        manualLateLongHours: Number(jamTerlambatLama) || 0,
+        manualOvertimeHours: isStandby ? 0 : Number(jamLembur) || 0,
+        manualLateLongHours: isStandby ? 0 : Number(jamTerlambatLama) || 0,
         bonus: Number(bonus) || 0,
         deductions: Number(deductions) || 0,
         notes: notes.trim(),
@@ -74,6 +76,12 @@ export function AdjustPayrollModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 text-xs">
+          {isStandby && (
+            <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200">
+              <strong>Ketentuan Khusus 24 Jam Standby:</strong> Uang lembur (<code className="font-mono">-</code>) dan potongan keterlambatan datang (<code className="font-mono">Rp 0</code>) dinonaktifkan otomatis. Keterlambatan hanya memotong tunjangan makan &amp; transport.
+            </div>
+          )}
+
           {/* Jam Lembur */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
@@ -85,14 +93,21 @@ export function AdjustPayrollModal({
                 type="number"
                 step="0.5"
                 min="0"
-                value={jamLembur}
+                disabled={isStandby}
+                value={isStandby ? 0 : jamLembur}
                 onChange={(e) => setJamLembur(e.target.value)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed dark:border-white/10 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-800/50"
                 placeholder="0"
               />
             </div>
             <p className="text-[11px] text-slate-400 mt-1">
-              Tarif: {formatRupiah(estimatedRate)}/jam. Total uang lembur: <strong className="text-slate-700 dark:text-slate-300">{formatRupiah(estimatedOvertimeTotal)}</strong>. (Lembur dihitung per 1 jam penuh setelah durasi kerja ≥ 9 jam 15 mnt mulai 07:45 &amp; pulang ≥ 18:00; Sabtu ≥ 6 jam 15 mnt &amp; pulang ≥ 15:00).
+              {isStandby
+                ? "Khusus 24 jam standby — lembur tidak dihitung (tampil '-' di rekap & slip gaji)."
+                : (
+                  <>
+                    Tarif: {formatRupiah(estimatedRate)}/jam. Total uang lembur: <strong className="text-slate-700 dark:text-slate-300">{formatRupiah(estimatedOvertimeTotal)}</strong>. (Lembur dihitung per 1 jam penuh setelah durasi kerja ≥ 9 jam 15 mnt mulai 07:45 &amp; pulang ≥ 18:00; Sabtu ≥ 6 jam 15 mnt &amp; pulang ≥ 15:00).
+                  </>
+                )}
             </p>
           </div>
 
@@ -106,13 +121,20 @@ export function AdjustPayrollModal({
               type="number"
               step="1"
               min="0"
-              value={jamTerlambatLama}
+              disabled={isStandby}
+              value={isStandby ? 0 : jamTerlambatLama}
               onChange={(e) => setJamTerlambatLama(e.target.value)}
-              className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed dark:border-white/10 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-800/50"
               placeholder="0"
             />
             <p className="text-[11px] text-slate-400 mt-1">
-              Tarif potongan: {formatRupiah(lateLongPenaltyRate)}/jam. Total potongan: <strong className="text-rose-600 dark:text-rose-400">-{formatRupiah(estimatedLateLongPenalty)}</strong>.
+              {isStandby
+                ? "Khusus 24 jam standby — bebas potongan keterlambatan lama (Rp 0)."
+                : (
+                  <>
+                    Tarif potongan: {formatRupiah(lateLongPenaltyRate)}/jam. Total potongan: <strong className="text-rose-600 dark:text-rose-400">-{formatRupiah(estimatedLateLongPenalty)}</strong>.
+                  </>
+                )}
             </p>
           </div>
 

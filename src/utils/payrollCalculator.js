@@ -206,6 +206,29 @@ export function findDefaultStaffAssignment(user) {
 }
 
 /**
+ * Mengecek apakah staf termasuk kategori pekerjaan 24 jam standby (khusus Tegar Darmawan):
+ * - Tidak ada potongan keterlambatan datang (Uang Tertib tidak hangus & Potongan Terlambat Lama Rp 0)
+ * - Hanya ada potongan tunjangan makan (hangus harian) & transport (potong 50% harian) saat terlambat
+ * - Uang lembur tidak dihitung dan ditampilkan sebagai "-"
+ */
+export function isStandby24hStaff({ staffKey = "", staffName = "", staffEmail = "" } = {}) {
+  const name = String(staffName || "").toLowerCase().trim();
+  const key = String(staffKey || "").toLowerCase().trim();
+  const email = String(staffEmail || "").toLowerCase().trim();
+  const emailPrefix = email.includes("@") ? email.split("@")[0].trim() : email;
+
+  return (
+    name.includes("tegar darmawan") ||
+    name === "tegar" ||
+    name.startsWith("tegar ") ||
+    key === "tegar" ||
+    key.startsWith("tegar") ||
+    emailPrefix === "tegar" ||
+    emailPrefix.startsWith("tegar")
+  );
+}
+
+/**
  * Format angka ke format Rupiah standar
  */
 export function formatRupiah(val) {
@@ -549,6 +572,7 @@ export function determineScenarioFromJoinDate(joinDateStr, targetYearMonth) {
 export function calculateStaffSalary({
   staffKey = "",
   staffName = "",
+  staffEmail = "",
   jobTitle = "",
   scenarioId = null,
   positionSymbol = "A",
@@ -562,6 +586,8 @@ export function calculateStaffSalary({
   deductions = 0,
   notes = "",
 }) {
+  const isStandby24h = isStandby24hStaff({ staffKey, staffName, staffEmail });
+
   // Hitung masa kerja dan auto scenario dari join date
   const autoDetect = determineScenarioFromJoinDate(joinDate, targetYearMonth);
   const resolvedScenarioId = scenarioId || autoDetect.scenarioId || "tahap_1";
@@ -602,13 +628,13 @@ export function calculateStaffSalary({
     gajiPokok = hariMasuk * scenario.dailyRate;
   }
 
-  // 2. Uang Makan (hangus saat terlambat)
+  // 2. Uang Makan (hangus saat terlambat — tetap berlaku termasuk untuk staf 24 jam standby)
   const uangMakanPerHari = scenario.mealRate;
   const uangMakan = hariTepatWaktu * uangMakanPerHari;
   const uangMakanHangus = hariTerlambat * uangMakanPerHari;
   const uangMakanPotensial = WORK_DAYS_PER_MONTH * uangMakanPerHari;
 
-  // 3. Uang Transport (potong 50% saat terlambat)
+  // 3. Uang Transport (potong 50% saat terlambat — tetap berlaku termasuk untuk staf 24 jam standby)
   const transportPerHari = scenario.transportRate;
   const transportPotonganPerHari = transportPerHari * 0.5;
   const uangTransportTepat = hariTepatWaktu * transportPerHari;
@@ -617,9 +643,9 @@ export function calculateStaffSalary({
   const uangTransportDipotong = hariTerlambat * (transportPerHari * 0.5);
   const uangTransportPotensial = WORK_DAYS_PER_MONTH * transportPerHari;
 
-  // 4. Uang Tertib (Rp 260.000, hangus jika terlambat >= 1 kali)
+  // 4. Uang Tertib (Rp 260.000, hangus jika terlambat >= 1 kali — dikecualikan untuk staf 24 jam standby)
   const uangTertibStandar = scenario.orderlyAllowance;
-  const isOrderlyForfeited = hariTerlambat > 0;
+  const isOrderlyForfeited = isStandby24h ? false : hariTerlambat > 0;
   const uangTertib = (!isOrderlyForfeited && hariMasuk > 0) ? uangTertibStandar : 0;
 
   // 5. Uang Jabatan
@@ -630,24 +656,29 @@ export function calculateStaffSalary({
   // 6. Uang Lembur
   // Formula Depnaker: 1/173 x (Gaji Pokok + Tunjangan Tetap)
   // Tunjangan tetap: Uang Makan Penuh (26 hari) + Uang Transport Penuh (26 hari) + Uang Jabatan + Uang Tertib
+  // Khusus staf 24 jam standby (Tegar Darmawan): tidak menghitung lembur (0, tampil "-")
   const totalTunjanganStandar = uangMakanPotensial + uangTransportPotensial + uangJabatan + uangTertibStandar;
   const upahDasarLembur = scenario.baseSalary + totalTunjanganStandar;
-  const rateLemburPerJam = Math.round(upahDasarLembur / 173);
+  const rateLemburPerJam = isStandby24h ? 0 : Math.round(upahDasarLembur / 173);
 
   // Jam lembur
-  const jamLembur = manualOvertimeHours !== null && manualOvertimeHours !== undefined
-    ? Number(manualOvertimeHours)
-    : estimateOvertimeFromAttendance(staffAttendance);
+  const jamLembur = isStandby24h
+    ? 0
+    : manualOvertimeHours !== null && manualOvertimeHours !== undefined
+      ? Number(manualOvertimeHours)
+      : estimateOvertimeFromAttendance(staffAttendance);
 
-  const uangLembur = Math.round(jamLembur * rateLemburPerJam);
+  const uangLembur = isStandby24h ? 0 : Math.round(jamLembur * rateLemburPerJam);
 
   // 7. Potongan Terlambat Lama (Rp 10.000 / jam), Bonus & Potongan Tambahan
-  const jamTerlambatLama =
-    manualLateLongHours !== null && manualLateLongHours !== undefined
+  // Khusus staf 24 jam standby (Tegar Darmawan): bebas potongan keterlambatan datang
+  const jamTerlambatLama = isStandby24h
+    ? 0
+    : manualLateLongHours !== null && manualLateLongHours !== undefined
       ? Math.max(0, Number(manualLateLongHours) || 0)
       : estimateLateLongHoursFromAttendance(staffAttendance);
-  const ratePotonganTerlambatLama = LATE_LONG_PENALTY_PER_HOUR;
-  const potonganTerlambatLama = Math.round(jamTerlambatLama * ratePotonganTerlambatLama);
+  const ratePotonganTerlambatLama = isStandby24h ? 0 : LATE_LONG_PENALTY_PER_HOUR;
+  const potonganTerlambatLama = isStandby24h ? 0 : Math.round(jamTerlambatLama * ratePotonganTerlambatLama);
 
   const bonusVal = Number(bonus) || 0;
   const deductionsVal = Number(deductions) || 0;
@@ -662,6 +693,7 @@ export function calculateStaffSalary({
   return {
     staffKey,
     staffName,
+    isStandby24h,
     jobTitle: jobTitle || position.title,
     scenarioId: scenario.id,
     scenarioName: scenario.name,

@@ -204,6 +204,7 @@ export function PayrollPage() {
       const calculated = calculateStaffSalary({
         staffKey: staff.key,
         staffName: staff.name,
+        staffEmail: staff.email,
         jobTitle,
         scenarioId,
         positionSymbol,
@@ -646,8 +647,16 @@ export function PayrollPage() {
                           <span>{item.staffName}</span>
                           <Pencil className="h-3 w-3 text-slate-400 opacity-60" />
                         </button>
-                        <div className="text-[11px] text-slate-500 font-medium">
-                          {item.jobTitle}
+                        <div className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 flex-wrap">
+                          <span>{item.jobTitle}</span>
+                          {item.isStandby24h && (
+                            <span
+                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                              title="Pekerjaan 24 jam standby: bebas potongan keterlambatan (hanya potong makan & transport), lembur (-)"
+                            >
+                              24 Jam Standby
+                            </span>
+                          )}
                         </div>
                         {/* Status Tanggal Bergabung & Masa Kerja */}
                         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
@@ -808,24 +817,48 @@ export function PayrollPage() {
                           >
                             Rp 0 (Hangus)
                           </span>
+                        ) : item.uangTertib > 0 ? (
+                          <div>
+                            <span
+                              className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
+                              title={
+                                item.isStandby24h
+                                  ? "Standby 24 jam: bebas potongan keterlambatan datang"
+                                  : "Tertib tanpa keterlambatan"
+                              }
+                            >
+                              Rp 260.000
+                            </span>
+                            {item.isStandby24h && item.hariTerlambat > 0 && (
+                              <div className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-0.5">
+                                Bebas pot. telat
+                              </div>
+                            )}
+                          </div>
                         ) : (
-                          <span
-                            className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
-                            title="Tertib tanpa keterlambatan"
-                          >
-                            Rp 260.000
+                          <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-white/10">
+                            Rp 0
                           </span>
                         )}
                       </td>
 
                       {/* Lembur */}
                       <td className="py-3.5 px-3 text-right">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200">
-                          {formatRupiah(item.uangLembur)}
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          {item.jamLembur} jam
-                        </div>
+                        {item.isStandby24h ? (
+                          <div title="Khusus pekerjaan 24 jam standby: tidak ada uang lembur">
+                            <div className="font-semibold text-slate-500 dark:text-slate-400">-</div>
+                            <div className="text-[10px] text-slate-400">24j standby</div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="font-semibold text-slate-800 dark:text-slate-200">
+                              {formatRupiah(item.uangLembur)}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {item.jamLembur} jam
+                            </div>
+                          </>
+                        )}
                       </td>
 
                       {/* Total Take Home Pay */}
@@ -1019,6 +1052,19 @@ export function PayrollPage() {
                   • <strong>Simbol C</strong> (Tax Associate / Junior Consultant / HRD): Rp 550.000
                   <br />
                   • <strong>Simbol D</strong> (Tax Senior / Senior Consultant): Rp 800.000
+                </p>
+              </div>
+
+              <div className="p-3 bg-indigo-50/80 dark:bg-indigo-950/30 rounded-xl border border-indigo-200 dark:border-indigo-800/60">
+                <h4 className="font-bold text-indigo-900 dark:text-indigo-300 mb-1">
+                  Aturan Khusus Pekerjaan 24 Jam Standby (Tegar Darmawan)
+                </h4>
+                <p>
+                  • Tidak ada potongan keterlambatan datang (Uang Tertib tetap utuh &amp; Potongan Terlambat Lama Rp 0).
+                  <br />
+                  • Saat terlambat, <strong>hanya berlaku potongan tunjangan makan &amp; transport</strong> sesuai skenario.
+                  <br />
+                  • Kolom Uang Lembur ditampilkan sebagai <strong>-</strong> (tidak dihitung) karena sifat pekerjaan 24 jam standby.
                 </p>
               </div>
             </div>

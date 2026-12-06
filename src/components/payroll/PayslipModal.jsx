@@ -140,11 +140,15 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                 </div>
                 <div className={`bg-white p-2 rounded border ${(item.jamTerlambatLama || 0) > 0 ? "border-rose-300 text-rose-800" : "border-slate-200 text-slate-800"}`}>
                   <div className="text-[11px] text-slate-500">Terlambat Lama</div>
-                  <div className="font-bold text-sm">{item.jamTerlambatLama || 0} Jam</div>
+                  <div className="font-bold text-sm">
+                    {item.isStandby24h ? "-" : `${item.jamTerlambatLama || 0} Jam`}
+                  </div>
                 </div>
                 <div className="bg-white p-2 rounded border border-slate-200">
                   <div className="text-slate-500 text-[11px]">Lembur</div>
-                  <div className="font-bold text-slate-800 text-sm">{item.jamLembur} Jam</div>
+                  <div className="font-bold text-slate-800 text-sm">
+                    {item.isStandby24h ? "-" : `${item.jamLembur} Jam`}
+                  </div>
                 </div>
               </div>
             </div>
@@ -202,7 +206,9 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                         <span className="block text-[11px] text-slate-400">
                           {item.isOrderlyForfeited
                             ? `HANGUS (Staf tercatat terlambat ${item.hariTerlambat} kali)`
-                            : "Diterima Penuh (Tidak ada keterlambatan)"}
+                            : item.isStandby24h
+                              ? "Diterima Penuh (Pekerjaan 24 jam standby — bebas potongan keterlambatan)"
+                              : "Diterima Penuh (Tidak ada keterlambatan)"}
                         </span>
                       </td>
                       <td className={`p-2.5 text-right font-bold ${item.isOrderlyForfeited ? "text-rose-600" : "text-slate-900"}`}>
@@ -226,11 +232,13 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                       <td className="p-2.5 font-medium text-slate-700">
                         6. Upah Lembur
                         <span className="block text-[11px] text-slate-400">
-                          {item.jamLembur} jam x {formatRupiah(item.rateLemburPerJam)} (Formula Depnaker 1/173 x Upah)
+                          {item.isStandby24h
+                            ? "Khusus pekerjaan 24 jam standby (tidak berlaku perhitungan lembur)"
+                            : `${item.jamLembur} jam x ${formatRupiah(item.rateLemburPerJam)} (Formula Depnaker 1/173 x Upah)`}
                         </span>
                       </td>
                       <td className="p-2.5 text-right font-bold text-slate-900">
-                        {formatRupiah(item.uangLembur)}
+                        {item.isStandby24h ? "-" : formatRupiah(item.uangLembur)}
                       </td>
                     </tr>
 
