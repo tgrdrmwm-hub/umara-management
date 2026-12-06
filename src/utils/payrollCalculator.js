@@ -26,13 +26,26 @@ export function formatNotesWithLateLong(cleanNotes = "", lateLongHours = null) {
 
 // Skenario Penggajian
 // Aturan tarif tunjangan per hari:
-// - >= Rp 2.000.000 (2.25jt, 2jt): ikut Tahap 1 (Makan Rp 25.000/hr, Transport Rp 15.000/hr)
-// - Rp 1.500.000 - Rp 1.750.000 (1.75jt, 1.5jt): ikut Tahap 2 (Makan Rp 20.000/hr, Transport Rp 10.000/hr)
-// - Rp 1.250.000 (1.25jt): ikut Training (Makan Rp 15.000/hr, Transport Rp 7.500/hr)
+// - >= Rp 2.000.000 (Tahap 1 2.5jt, 2.25jt, 2jt): Makan Rp 25.000/hr, Transport Rp 15.000/hr
+// - Rp 1.500.000 - Rp 1.750.000 (1.75jt, Tahap 2 1.5jt): Makan Rp 20.000/hr, Transport Rp 10.000/hr
+// - <= Rp 1.250.000 (1.25jt, Training 1.0jt): Makan Rp 15.000/hr, Transport Rp 7.500/hr
 export const PAYROLL_SCENARIOS = {
+  tahap_1: {
+    id: "tahap_1",
+    name: "Tahap Pertama",
+    optionLabel: "Tahap 1 (2.5jt)",
+    filterLabel: "Tahap 1 (2.5jt)",
+    baseSalary: 2500000,
+    dailyRate: 96154, // Rp 2.500.000 / 26 = 96.153,8 => 96.154
+    mealRate: 25000, // x 26 = 650.000 (hangus jika terlambat per hari)
+    transportRate: 15000, // x 26 = 390.000 (potong 50% jika terlambat = 7.500)
+    orderlyAllowance: 260000, // uang tertib (hangus jika telat >= 1x)
+    color: "emerald",
+  },
   tahap_2_250: {
     id: "tahap_2_250",
     name: "Tahap 2.25jt",
+    optionLabel: "Tahap 2.25jt",
     filterLabel: "2.25jt",
     baseSalary: 2250000,
     dailyRate: 86538, // Rp 2.250.000 / 26 = 86.538,5 => 86.538
@@ -44,6 +57,7 @@ export const PAYROLL_SCENARIOS = {
   tahap_2_000: {
     id: "tahap_2_000",
     name: "Tahap 2jt",
+    optionLabel: "Tahap 2jt",
     filterLabel: "2jt",
     baseSalary: 2000000,
     dailyRate: 76923, // Rp 2.000.000 / 26 = 76.923,1 => 76.923
@@ -55,6 +69,7 @@ export const PAYROLL_SCENARIOS = {
   tahap_1_750: {
     id: "tahap_1_750",
     name: "Tahap 1.75jt",
+    optionLabel: "Tahap 1.75jt",
     filterLabel: "1.75jt",
     baseSalary: 1750000,
     dailyRate: 67308, // Rp 1.750.000 / 26 = 67.307,7 => 67.308
@@ -65,8 +80,9 @@ export const PAYROLL_SCENARIOS = {
   },
   tahap_2: {
     id: "tahap_2",
-    name: "Tahap 1.5jt",
-    filterLabel: "1.5jt",
+    name: "Tahap Kedua",
+    optionLabel: "Tahap 2 (1.5jt)",
+    filterLabel: "Tahap 2 (1.5jt)",
     baseSalary: 1500000,
     dailyRate: 57690, // Rp 1.500.000 / 26 = 57.692,3 => 57.690
     mealRate: 20000, // x 26 = 520.000 (hangus jika terlambat per hari)
@@ -77,6 +93,7 @@ export const PAYROLL_SCENARIOS = {
   tahap_1_250: {
     id: "tahap_1_250",
     name: "Tahap 1.25jt",
+    optionLabel: "Tahap 1.25jt",
     filterLabel: "1.25jt",
     baseSalary: 1250000,
     dailyRate: 48077, // Rp 1.250.000 / 26 = 48.076,9 => 48.077
@@ -85,18 +102,27 @@ export const PAYROLL_SCENARIOS = {
     orderlyAllowance: 260000, // uang tertib (hangus jika telat >= 1x)
     color: "amber",
   },
+  training: {
+    id: "training",
+    name: "Training",
+    optionLabel: "Training (1.0jt)",
+    filterLabel: "Training (1.0jt)",
+    baseSalary: 1000000,
+    dailyRate: 38462, // Rp 1.000.000 / 26 = 38.461,5 => 38.462
+    mealRate: 15000, // x 26 = 390.000 (hangus jika terlambat per hari)
+    transportRate: 7500, // x 26 = 195.000 (potong 50% jika terlambat = 3.750)
+    orderlyAllowance: 260000, // uang tertib (hangus jika telat >= 1x)
+    color: "amber",
+  },
 };
 
-export const DEFAULT_SCENARIO_ID = "tahap_2_250";
+export const DEFAULT_SCENARIO_ID = "tahap_1";
 
 /**
- * Memetakan ID skenario lama (tahap_1 / training) ke skenario aktif terbaru
- * agar data lama di database tetap kompatibel dengan 5 pilihan terbaru.
+ * Memastikan ID skenario valid terhadap daftar PAYROLL_SCENARIOS.
  */
 export function normalizeScenarioId(rawId) {
   if (!rawId) return null;
-  if (rawId === "tahap_1") return "tahap_2_250";
-  if (rawId === "training") return "tahap_1_250";
   return PAYROLL_SCENARIOS[rawId] ? rawId : null;
 }
 
@@ -141,70 +167,70 @@ export const DEFAULT_STAFF_ASSIGNMENTS = {
     name: "Christiana dyah",
     jobTitle: "HRD & Tax Senior Staff",
     symbol: "D", // 800.000 (Tax Senior / HRD)
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   aulia: {
     key: "aulia",
     name: "Aulia Septiana",
     jobTitle: "Tax Senior Staff",
     symbol: "D", // 800.000
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   intan: {
     key: "intan",
     name: "Intan",
     jobTitle: "Tax Senior Staff",
     symbol: "D", // 800.000
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   nita: {
     key: "nita",
     name: "Nita",
     jobTitle: "Tax Associate / Junior Consultant",
     symbol: "C", // 550.000
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   septi: {
     key: "septi",
     name: "Septi",
     jobTitle: "Tax Assistant",
     symbol: "B", // 400.000
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   baiti: {
     key: "baiti",
     name: "Baiti",
     jobTitle: "Tax Administrative Staff",
     symbol: "A", // 250.000
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   aini: {
     key: "aini",
     name: "Aini",
     jobTitle: "Tax Administrative Staff",
     symbol: "A", // 250.000
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   azizah: {
     key: "azizah",
     name: "Azizah",
     jobTitle: "Tax Assistant",
     symbol: "B", // 400.000
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   tegar: {
     key: "tegar",
     name: "Tegar",
     jobTitle: "Developer IT",
     symbol: "-", // Tanpa uang jabatan
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
   mario: {
     key: "mario",
     name: "Mario",
     jobTitle: "Tax Support Staff",
     symbol: "A", // 250.000
-    scenario: "tahap_2_250",
+    scenario: "tahap_1",
   },
 };
 
@@ -563,9 +589,9 @@ export function calculateTenure(joinDateStr, targetYearMonth) {
 
 /**
  * Otomatis menentukan Skenario Penggajian berdasarkan Masa Kerja / Tanggal Bergabung:
- * - < 3 Bulan: Tahap 1.25jt (0 - 3 bulan)
- * - 3 s/d 6 Bulan: Tahap 1.5jt (3 - 6 bulan)
- * - >= 6 Bulan: Tahap 2.25jt (Staf Tetap / Senior)
+ * - < 3 Bulan: Skenario Training (0 - 3 bulan)
+ * - 3 s/d 6 Bulan: Skenario Tahap Kedua (3 - 6 bulan)
+ * - >= 6 Bulan: Skenario Tahap Pertama (Staf Tetap / Senior)
  */
 export function determineScenarioFromJoinDate(joinDateStr, targetYearMonth) {
   const tenure = calculateTenure(joinDateStr, targetYearMonth);
@@ -580,10 +606,10 @@ export function determineScenarioFromJoinDate(joinDateStr, targetYearMonth) {
 
   if (tenure.monthsWorked < 3) {
     return {
-      scenarioId: "tahap_1_250",
+      scenarioId: "training",
       tenure,
-      badgeText: "Auto 1.25jt",
-      reason: `Masa kerja ${tenure.tenureText} (< 3 bln) → Skenario 1.25jt`,
+      badgeText: "Auto Training",
+      reason: `Masa kerja ${tenure.tenureText} (< 3 bln) → Skenario Training`,
     };
   }
 
@@ -591,16 +617,16 @@ export function determineScenarioFromJoinDate(joinDateStr, targetYearMonth) {
     return {
       scenarioId: "tahap_2",
       tenure,
-      badgeText: "Auto 1.5jt",
-      reason: `Masa kerja ${tenure.tenureText} (3-6 bln) → Skenario 1.5jt`,
+      badgeText: "Auto Tahap 2",
+      reason: `Masa kerja ${tenure.tenureText} (3-6 bln) → Skenario Tahap Kedua`,
     };
   }
 
   return {
-    scenarioId: "tahap_2_250",
+    scenarioId: "tahap_1",
     tenure,
-    badgeText: "Auto 2.25jt",
-    reason: `Masa kerja ${tenure.tenureText} (≥ 6 bln) → Skenario 2.25jt`,
+    badgeText: "Auto Tahap 1",
+    reason: `Masa kerja ${tenure.tenureText} (≥ 6 bln) → Skenario Tahap Pertama`,
   };
 }
 

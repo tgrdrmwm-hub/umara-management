@@ -165,7 +165,7 @@ export function PayrollPage() {
           defaultDef?.jobTitle || (uRole === "developer" ? "Developer IT" : "Tax Staff"),
         defaultSymbol:
           defaultDef?.symbol || (uRole === "developer" ? "D" : "B"),
-        defaultScenario: defaultDef?.scenario || "tahap_2_250",
+        defaultScenario: defaultDef?.scenario || "tahap_1",
       });
     });
 
@@ -310,7 +310,7 @@ export function PayrollPage() {
         name: staff?.name || staffKey,
         dbStaffName: existingSetting?.dbStaffName,
         jobTitle: existingSetting?.jobTitle || staff?.defaultJobTitle,
-        scenario: existingSetting?.scenario || staff?.defaultScenario || "tahap_2_250",
+        scenario: existingSetting?.scenario || staff?.defaultScenario || "tahap_1",
         symbol: newSymbol,
       });
       setStaffSettings((prev) => ({
@@ -738,7 +738,7 @@ export function PayrollPage() {
                         >
                           {Object.values(PAYROLL_SCENARIOS).map((sc) => (
                             <option key={sc.id} value={sc.id}>
-                              {sc.name}
+                              {sc.optionLabel || sc.name}
                             </option>
                           ))}
                         </select>
@@ -1022,10 +1022,10 @@ export function PayrollPage() {
             <div className="overflow-y-auto p-6 space-y-4 text-slate-700 dark:text-slate-300">
               <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
                 <h4 className="font-bold text-blue-900 dark:text-blue-300 mb-1">
-                  1. Pilihan Tahap 2.25jt &amp; 2jt (Tarif Tunjangan Tahap 1)
+                  1. Skenario Tahap Pertama (2.5jt) + Opsi 2.25jt &amp; 2jt
                 </h4>
                 <p>
-                  • Gaji Pokok: <strong>Rp 2.250.000</strong> (Rp 86.538/hari) atau <strong>Rp 2.000.000</strong> (Rp 76.923/hari).
+                  • Gaji Pokok: <strong>Rp 2.500.000</strong> (Rp 96.154/hr), <strong>Rp 2.250.000</strong> (Rp 86.538/hr), atau <strong>Rp 2.000.000</strong> (Rp 76.923/hr).
                   <br />
                   • Uang Makan: Rp 25.000 x 26 hari (<strong>jika terlambat: uang makan hangus per hari</strong>).
                   <br />
@@ -1039,10 +1039,10 @@ export function PayrollPage() {
 
               <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-900">
                 <h4 className="font-bold text-indigo-900 dark:text-indigo-300 mb-1">
-                  2. Pilihan Tahap 1.75jt &amp; 1.5jt (Tarif Tunjangan Tahap 2)
+                  2. Skenario Tahap Kedua (1.5jt) + Opsi 1.75jt
                 </h4>
                 <p>
-                  • Gaji Pokok: <strong>Rp 1.750.000</strong> (Rp 67.308/hari) atau <strong>Rp 1.500.000</strong> (Rp 57.690/hari).
+                  • Gaji Pokok: <strong>Rp 1.750.000</strong> (Rp 67.308/hr) atau <strong>Rp 1.500.000</strong> (Rp 57.690/hr).
                   <br />
                   • Uang Makan: Rp 20.000 x 26 hari (jika terlambat: uang makan hangus per hari).
                   <br />
@@ -1056,10 +1056,10 @@ export function PayrollPage() {
 
               <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900">
                 <h4 className="font-bold text-amber-900 dark:text-amber-300 mb-1">
-                  3. Pilihan Tahap 1.25jt (Tarif Tunjangan Training)
+                  3. Skenario Training (1.0jt) + Opsi 1.25jt
                 </h4>
                 <p>
-                  • Gaji Pokok: <strong>Rp 1.250.000</strong> (Rp 48.077/hari).
+                  • Gaji Pokok: <strong>Rp 1.250.000</strong> (Rp 48.077/hr) atau <strong>Rp 1.000.000</strong> (Rp 38.462/hr).
                   <br />
                   • Uang Makan: Rp 15.000 x 26 hari (jika terlambat: uang makan hangus per hari).
                   <br />
@@ -1076,14 +1076,14 @@ export function PayrollPage() {
                   Aturan Penentuan Skenario Berdasarkan Tanggal Bergabung
                 </h4>
                 <p>
-                  • <strong>Masa Kerja &lt; 3 Bulan:</strong> Otomatis masuk <strong>Tahap 1.25jt</strong> (Gaji Pokok Rp 1.250.000).
+                  • <strong>Masa Kerja &lt; 3 Bulan:</strong> Otomatis masuk <strong>Skenario Training</strong> (Gaji Pokok Rp 1.000.000).
                   <br />
-                  • <strong>Masa Kerja 3 s/d 6 Bulan:</strong> Otomatis masuk <strong>Tahap 1.5jt</strong> (Gaji Pokok Rp 1.500.000).
+                  • <strong>Masa Kerja 3 s/d 6 Bulan:</strong> Otomatis masuk <strong>Skenario Tahap Kedua</strong> (Gaji Pokok Rp 1.500.000).
                   <br />
-                  • <strong>Masa Kerja &ge; 6 Bulan:</strong> Otomatis masuk <strong>Tahap 2.25jt</strong> (Gaji Pokok Rp 2.250.000).
+                  • <strong>Masa Kerja &ge; 6 Bulan:</strong> Otomatis masuk <strong>Skenario Tahap Pertama</strong> (Gaji Pokok Rp 2.500.000).
                   <br />
                   <span className="italic text-slate-500">
-                    *Catatan: Bu Uma tetap memiliki hak penuh untuk memilih atau mengubah skenario secara manual di tabel kapan saja.
+                    *Catatan: Bu Uma tetap memiliki hak penuh untuk memilih atau mengubah skenario secara manual di tabel kapan saja (termasuk opsi 2.25jt, 2jt, 1.75jt, dan 1.25jt).
                   </span>
                 </p>
               </div>
