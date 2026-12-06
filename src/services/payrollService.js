@@ -1,6 +1,8 @@
 import { supabase } from "./supabase";
 import {
   DEFAULT_STAFF_ASSIGNMENTS,
+  DEFAULT_SCENARIO_ID,
+  normalizeScenarioId,
   parseLateLongFromNotes,
   formatNotesWithLateLong,
 } from "../utils/payrollCalculator";
@@ -85,7 +87,7 @@ export async function fetchSalarySettings() {
           name: row.staff_name,
           dbStaffName: row.staff_name,
           jobTitle: row.job_title || merged[key]?.jobTitle || "",
-          scenario: row.scenario || "tahap_1",
+          scenario: normalizeScenarioId(row.scenario) || DEFAULT_SCENARIO_ID,
           symbol: row.position_symbol || "A",
           customPositionAmount: row.custom_position_allowance,
         };
@@ -147,7 +149,7 @@ export async function updateStaffSalarySetting(staffKey, values) {
       const payload = {
         staff_name: targetStaffName,
         job_title: updated.jobTitle || null,
-        scenario: updated.scenario || "tahap_1",
+        scenario: normalizeScenarioId(updated.scenario) || DEFAULT_SCENARIO_ID,
         position_symbol: updated.symbol || "A",
         custom_position_allowance: updated.customPositionAmount || null,
         updated_at: new Date().toISOString(),
@@ -202,7 +204,7 @@ export async function fetchMonthlyPayrollRecords(month) {
           deductions: row.potongan,
           notes: parsedNotes.cleanNotes,
           status: row.status,
-          scenario: row.scenario,
+          scenario: normalizeScenarioId(row.scenario) || row.scenario,
           symbol: row.position_symbol,
         };
       });
@@ -236,7 +238,7 @@ export async function saveMonthlyAdjustment(month, staffKey, staffName, adjustme
       const basePayload = {
         month,
         staff_name: targetStaffName,
-        scenario: merged.scenario || "tahap_1",
+        scenario: normalizeScenarioId(merged.scenario) || DEFAULT_SCENARIO_ID,
         position_symbol: merged.symbol || "A",
         jam_lembur: Number(merged.manualOvertimeHours || 0),
         bonus: Number(merged.bonus || 0),

@@ -160,7 +160,7 @@ export function PayrollPage() {
           defaultDef?.jobTitle || (uRole === "developer" ? "Developer IT" : "Tax Staff"),
         defaultSymbol:
           defaultDef?.symbol || (uRole === "developer" ? "D" : "B"),
-        defaultScenario: defaultDef?.scenario || "tahap_1",
+        defaultScenario: defaultDef?.scenario || "tahap_2_250",
       });
     });
 
@@ -305,7 +305,7 @@ export function PayrollPage() {
         name: staff?.name || staffKey,
         dbStaffName: existingSetting?.dbStaffName,
         jobTitle: existingSetting?.jobTitle || staff?.defaultJobTitle,
-        scenario: existingSetting?.scenario || staff?.defaultScenario || "tahap_1",
+        scenario: existingSetting?.scenario || staff?.defaultScenario || "tahap_2_250",
         symbol: newSymbol,
       });
       setStaffSettings((prev) => ({
@@ -567,9 +567,10 @@ export function PayrollPage() {
             </span>
             {[
               { id: "all", label: "Semua" },
-              { id: "tahap_1", label: "Tahap 1 (2.5jt)" },
-              { id: "tahap_2", label: "Tahap 2 (1.5jt)" },
-              { id: "training", label: "Training (1.0jt)" },
+              ...Object.values(PAYROLL_SCENARIOS).map((sc) => ({
+                id: sc.id,
+                label: sc.filterLabel || sc.name,
+              })),
             ].map((sc) => (
               <button
                 key={sc.id}
@@ -697,9 +698,11 @@ export function PayrollPage() {
                           }`}
                           title={!canEditPayroll ? "Hanya Owner dan Developer yang dapat mengubah skenario gaji" : undefined}
                         >
-                          <option value="tahap_1">Tahap 1 (2.5jt)</option>
-                          <option value="tahap_2">Tahap 2 (1.5jt)</option>
-                          <option value="training">Training (1.0jt)</option>
+                          {Object.values(PAYROLL_SCENARIOS).map((sc) => (
+                            <option key={sc.id} value={sc.id}>
+                              {sc.name}
+                            </option>
+                          ))}
                         </select>
                         {item.autoScenario?.badgeText && (
                           <div className="text-[10px] text-blue-600 dark:text-blue-400 mt-0.5 font-medium flex items-center gap-1">
@@ -981,10 +984,10 @@ export function PayrollPage() {
             <div className="overflow-y-auto p-6 space-y-4 text-slate-700 dark:text-slate-300">
               <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
                 <h4 className="font-bold text-blue-900 dark:text-blue-300 mb-1">
-                  1. Skenario Tahap Pertama
+                  1. Pilihan Tahap 2.25jt &amp; 2jt (Tarif Tunjangan Tahap 1)
                 </h4>
                 <p>
-                  • Gaji Pokok: Rp 2.500.000 (jika masuk &lt; 26 hari dihitung Rp 96.154/hari).
+                  • Gaji Pokok: <strong>Rp 2.250.000</strong> (Rp 86.538/hari) atau <strong>Rp 2.000.000</strong> (Rp 76.923/hari).
                   <br />
                   • Uang Makan: Rp 25.000 x 26 hari (<strong>jika terlambat: uang makan hangus per hari</strong>).
                   <br />
@@ -992,18 +995,16 @@ export function PayrollPage() {
                   <br />
                   • Uang Tertib: Rp 260.000 (<strong>jika terlambat 1x saja: uang tertib HANGUS jadi Rp 0</strong>).
                   <br />
-                  • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
-                  <br />
-                  • Potongan Terlambat Lama: Rp 10.000/jam.
+                  • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam; Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 
               <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-900">
                 <h4 className="font-bold text-indigo-900 dark:text-indigo-300 mb-1">
-                  2. Skenario Tahap Kedua
+                  2. Pilihan Tahap 1.75jt &amp; 1.5jt (Tarif Tunjangan Tahap 2)
                 </h4>
                 <p>
-                  • Gaji Pokok: Rp 1.500.000 (jika masuk &lt; 26 hari dihitung Rp 57.690/hari).
+                  • Gaji Pokok: <strong>Rp 1.750.000</strong> (Rp 67.308/hari) atau <strong>Rp 1.500.000</strong> (Rp 57.690/hari).
                   <br />
                   • Uang Makan: Rp 20.000 x 26 hari (jika terlambat: uang makan hangus per hari).
                   <br />
@@ -1011,18 +1012,16 @@ export function PayrollPage() {
                   <br />
                   • Uang Tertib: Rp 260.000 (jika terlambat 1x saja: uang tertib HANGUS).
                   <br />
-                  • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
-                  <br />
-                  • Potongan Terlambat Lama: Rp 10.000/jam.
+                  • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam; Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 
               <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900">
                 <h4 className="font-bold text-amber-900 dark:text-amber-300 mb-1">
-                  3. Skenario Training
+                  3. Pilihan Tahap 1.25jt (Tarif Tunjangan Training)
                 </h4>
                 <p>
-                  • Gaji Pokok: Rp 1.000.000 (jika masuk &lt; 26 hari dihitung Rp 38.462/hari).
+                  • Gaji Pokok: <strong>Rp 1.250.000</strong> (Rp 48.077/hari).
                   <br />
                   • Uang Makan: Rp 15.000 x 26 hari (jika terlambat: uang makan hangus per hari).
                   <br />
@@ -1030,9 +1029,7 @@ export function PayrollPage() {
                   <br />
                   • Uang Tertib: Rp 260.000 (jika terlambat 1x saja: uang tertib HANGUS).
                   <br />
-                  • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
-                  <br />
-                  • Potongan Terlambat Lama: Rp 10.000/jam.
+                  • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam; Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 
@@ -1041,11 +1038,11 @@ export function PayrollPage() {
                   Aturan Penentuan Skenario Berdasarkan Tanggal Bergabung
                 </h4>
                 <p>
-                  • <strong>Masa Kerja &lt; 3 Bulan:</strong> Otomatis masuk <strong>Skenario Training</strong> (Gaji Pokok Rp 1.000.000).
+                  • <strong>Masa Kerja &lt; 3 Bulan:</strong> Otomatis masuk <strong>Tahap 1.25jt</strong> (Gaji Pokok Rp 1.250.000).
                   <br />
-                  • <strong>Masa Kerja 3 s/d 6 Bulan:</strong> Otomatis masuk <strong>Skenario Tahap Kedua</strong> (Gaji Pokok Rp 1.500.000).
+                  • <strong>Masa Kerja 3 s/d 6 Bulan:</strong> Otomatis masuk <strong>Tahap 1.5jt</strong> (Gaji Pokok Rp 1.500.000).
                   <br />
-                  • <strong>Masa Kerja &ge; 6 Bulan:</strong> Otomatis masuk <strong>Skenario Tahap Pertama</strong> (Gaji Pokok Rp 2.500.000).
+                  • <strong>Masa Kerja &ge; 6 Bulan:</strong> Otomatis masuk <strong>Tahap 2.25jt</strong> (Gaji Pokok Rp 2.250.000).
                   <br />
                   <span className="italic text-slate-500">
                     *Catatan: Bu Uma tetap memiliki hak penuh untuk memilih atau mengubah skenario secara manual di tabel kapan saja.
