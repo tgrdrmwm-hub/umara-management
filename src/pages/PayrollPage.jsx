@@ -19,10 +19,13 @@ import {
   Pencil,
   Eye,
   Sparkles,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
+import { useDragToScroll } from "../hooks/useDragToScroll";
 import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
@@ -77,6 +80,8 @@ export function PayrollPage() {
   const [activeAdjustItem, setActiveAdjustItem] = useState(null);
   const [showFormulaGuide, setShowFormulaGuide] = useState(false);
   const [profileModalStaff, setProfileModalStaff] = useState(null);
+  const tableDrag = useDragToScroll();
+  const filterDrag = useDragToScroll();
 
   const allAttendance = data?.attendance ?? [];
   const dbUsers = data?.users ?? [];
@@ -561,7 +566,10 @@ export function PayrollPage() {
           </div>
 
           {/* Skenario Filter Buttons */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div
+            {...filterDrag.containerProps}
+            className={`flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 ${filterDrag.dragClassName}`}
+          >
             <span className="text-xs font-semibold text-slate-400 shrink-0 mr-1">
               Filter Skenario:
             </span>
@@ -590,7 +598,37 @@ export function PayrollPage() {
 
       {/* Main Payroll Table */}
       <Card className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
+        {tableDrag.hasOverflow && (
+          <div className="px-4 py-2 border-b border-slate-100 dark:border-white/8 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>Tahan klik kiri mouse &amp; geser tabel ke kanan/kiri untuk melihat seluruh kolom.</span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => tableDrag.scrollByDirection("left")}
+                disabled={!tableDrag.canScrollLeft}
+                className="px-2 py-1 rounded border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition flex items-center gap-0.5 cursor-pointer"
+                title="Geser ke Kiri"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Kiri</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => tableDrag.scrollByDirection("right")}
+                disabled={!tableDrag.canScrollRight}
+                className="px-2 py-1 rounded border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition flex items-center gap-0.5 cursor-pointer"
+                title="Geser ke Kanan"
+              >
+                <span>Kanan</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+        <div
+          {...tableDrag.containerProps}
+          className={`overflow-x-auto relative ${tableDrag.dragClassName}`}
+        >
           <table className="w-full text-left text-xs border-collapse min-w-[1050px]">
             {/* Table Header */}
             <thead>

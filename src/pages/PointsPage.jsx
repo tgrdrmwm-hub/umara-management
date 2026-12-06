@@ -27,6 +27,7 @@ import {
 import { useAppData } from "../hooks/useAppData";
 import { updateUserPoints } from "../services/database";
 import { useAuth } from "../hooks/useAuth";
+import { useDragToScroll } from "../hooks/useDragToScroll";
 
 const badgeConfig = {
   Elite: { tone: "indigo" },
@@ -59,6 +60,7 @@ export function PointsPage() {
   );
   const queryClient = useQueryClient();
   const [draftPoints, setDraftPoints] = useState({});
+  const tableDrag = useDragToScroll();
 
   const ranked = [...(data?.users ?? [])].sort((a, b) => b.points - a.points);
   const totalPoints = Math.round(ranked.reduce((s, u) => s + (u.points || 0), 0) * 100) / 100;
@@ -255,7 +257,10 @@ export function PointsPage() {
         transition={{ delay: 0.4, duration: 0.5, ease: "easeOut" }}
       >
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          <div
+            {...tableDrag.containerProps}
+            className={`overflow-x-auto ${tableDrag.dragClassName}`}
+          >
             <table className="w-full min-w-[480px] text-xs sm:min-w-[560px] sm:text-sm">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-white/8">

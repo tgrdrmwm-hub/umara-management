@@ -26,6 +26,7 @@ import { ConfirmModal } from "../components/ui/ConfirmModal";
 import { Input } from "../components/ui/Input";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
+import { useDragToScroll } from "../hooks/useDragToScroll";
 import {
   createDailyReport,
   deleteDailyReport,
@@ -93,6 +94,7 @@ export function DailyReportsPage() {
   const [selectedStaff, setSelectedStaff] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [viewMode, setViewMode] = useState("grid"); // 'grid' | 'table'
+  const tableDrag = useDragToScroll();
 
   const todayStr = getTodayString();
 
@@ -985,7 +987,10 @@ export function DailyReportsPage() {
       ) : (
         /* TABLE VIEW */
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          <div
+            {...tableDrag.containerProps}
+            className={`overflow-x-auto ${tableDrag.dragClassName}`}
+          >
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
               <thead className="bg-slate-50 dark:bg-white/5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-white/10">
                 <tr>

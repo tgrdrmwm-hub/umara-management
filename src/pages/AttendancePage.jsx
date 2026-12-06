@@ -45,6 +45,7 @@ import {
   animationProps,
 } from "../components/ui/ChartWrapper";
 import { useAppData } from "../hooks/useAppData";
+import { useDragToScroll } from "../hooks/useDragToScroll";
 import {
   createAttendance,
   deleteAttendance,
@@ -168,6 +169,8 @@ export function AttendancePage() {
   const [filterStaff, setFilterStaff] = useState("ALL");
   const [filterPeriod, setFilterPeriod] = useState("ALL");
   const [sortOrder, setSortOrder] = useState("desc"); // 'desc' | 'asc'
+  const tableDrag = useDragToScroll();
+  const weeklyTableDrag = useDragToScroll();
 
   // Weekly Bulk Modal States
   const [showWeeklyModal, setShowWeeklyModal] = useState(false);
@@ -1032,7 +1035,10 @@ export function AttendancePage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div
+          {...tableDrag.containerProps}
+          className={`overflow-x-auto ${tableDrag.dragClassName}`}
+        >
           <table className="w-full min-w-[560px] text-xs sm:min-w-[640px] sm:text-sm">
             <thead>
               <tr className="border-b border-slate-100 dark:border-white/8">
@@ -1311,7 +1317,10 @@ export function AttendancePage() {
 
               {/* Day-by-Day Table */}
               <div className="border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden">
-                <div className="overflow-x-auto">
+                <div
+                  {...weeklyTableDrag.containerProps}
+                  className={`overflow-x-auto ${weeklyTableDrag.dragClassName}`}
+                >
                   <table className="w-full text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400">

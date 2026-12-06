@@ -34,6 +34,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Input } from "../components/ui/Input";
 import { useAppData } from "../hooks/useAppData";
+import { useDragToScroll } from "../hooks/useDragToScroll";
 import {
   HEALTH_META,
   buildClientMonitoringRows,
@@ -158,6 +159,7 @@ export function ClientMonitoringPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [selectedClientId, setSelectedClientId] = useState(null);
+  const tableDrag = useDragToScroll();
 
   const clients = data?.clients ?? [];
   const tasks = data?.tasks ?? [];
@@ -675,7 +677,10 @@ export function ClientMonitoringPage() {
           <Badge tone="slate">{filteredRows.length} Klien Ditampilkan</Badge>
         </div>
 
-        <div className="overflow-x-auto">
+        <div
+          {...tableDrag.containerProps}
+          className={`overflow-x-auto ${tableDrag.dragClassName}`}
+        >
           <table className="w-full text-left text-xs sm:text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300">
               <tr>

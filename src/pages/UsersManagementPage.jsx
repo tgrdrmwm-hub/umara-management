@@ -11,6 +11,7 @@ import { Card } from "../components/ui/Card";
 import { StaffProfileModal } from "../components/StaffProfileModal";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
+import { useDragToScroll } from "../hooks/useDragToScroll";
 import { supabase } from "../services/supabase";
 
 const addUserSchema = z.object({
@@ -52,6 +53,7 @@ export function UsersManagementPage() {
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [userToEdit, setUserToEdit] = useState(null);
   const [selectedBiodataUser, setSelectedBiodataUser] = useState(null);
+  const tableDrag = useDragToScroll();
 
   const {
     register,
@@ -254,7 +256,10 @@ export function UsersManagementPage() {
       </div>
 
       <Card>
-        <div className="overflow-x-auto">
+        <div
+          {...tableDrag.containerProps}
+          className={`overflow-x-auto ${tableDrag.dragClassName}`}
+        >
           <table className="w-full text-left text-sm text-slate-600 dark:text-slate-400">
             <thead className="border-b border-slate-200 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-white/8 dark:bg-white/5 dark:text-slate-400">
               <tr>

@@ -23,12 +23,14 @@ import {
 } from "../components/ui/ChartWrapper";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
+import { useDragToScroll } from "../hooks/useDragToScroll";
 import { StaffProfileModal } from "../components/StaffProfileModal";
 
 export function StaffPage() {
   const { data } = useAppData();
   const { user: currentUser } = useAuth();
   const [selectedStaff, setSelectedStaff] = useState(null);
+  const tableDrag = useDragToScroll();
 
   const staffUsers = useMemo(() => {
     const list =
@@ -89,7 +91,10 @@ export function StaffPage() {
         transition={{ delay: 0.2, duration: 0.5, ease: "easeOut" }}
       >
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          <div
+            {...tableDrag.containerProps}
+            className={`overflow-x-auto ${tableDrag.dragClassName}`}
+          >
             <table className="w-full min-w-[600px] text-sm">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-white/8">

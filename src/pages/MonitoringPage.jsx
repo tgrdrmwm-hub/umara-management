@@ -29,6 +29,7 @@ import { Card } from "../components/ui/Card";
 import { Input } from "../components/ui/Input";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
+import { useDragToScroll } from "../hooks/useDragToScroll";
 
 function getTodayString() {
   return new Date().toISOString().slice(0, 10);
@@ -58,6 +59,8 @@ export function MonitoringPage() {
 
   // Modal State for Viewing Detailed Daily Report
   const [viewingReport, setViewingReport] = useState(null);
+  const matrixDrag = useDragToScroll();
+  const attendanceDrag = useDragToScroll();
 
   const todayStr = getTodayString();
   const users = data?.users ?? [];
@@ -801,7 +804,10 @@ export function MonitoringPage() {
                   <p className="text-xs mt-1">Staf ini belum memiliki riwayat presensi maupun laporan pada periode ini.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div
+                  {...matrixDrag.containerProps}
+                  className={`overflow-x-auto ${matrixDrag.dragClassName}`}
+                >
                   <table className="w-full text-left text-xs sm:text-sm">
                     <thead className="bg-slate-100/75 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 text-xs border-b border-slate-200 dark:border-white/10">
                       <tr>
@@ -963,7 +969,10 @@ export function MonitoringPage() {
                   <p className="text-xs mt-1">Staf ini belum memiliki catatan kehadiran pada periode terpilih.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div
+                  {...attendanceDrag.containerProps}
+                  className={`overflow-x-auto ${attendanceDrag.dragClassName}`}
+                >
                   <table className="w-full text-left text-xs sm:text-sm">
                     <thead className="bg-slate-100/75 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 text-xs border-b border-slate-200 dark:border-white/10">
                       <tr>
