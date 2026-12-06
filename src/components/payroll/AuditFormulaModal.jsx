@@ -65,15 +65,21 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
                   {formatRupiah(item.gajiPokok)}
                 </span>
               </div>
-              <p className="mt-1 text-slate-600 dark:text-slate-400">
-                • Target standar: 26 hari kerja ({formatRupiah(item.gajiPokokStandar)} / bulan).
-                <br />
-                • Tarif per hari kerja masuk: <strong className="text-slate-800 dark:text-slate-200">{formatRupiah(item.dailyRate)}</strong>.
-                <br />
-                • Realisasi kehadiran staf: <strong className="text-slate-800 dark:text-slate-200">{item.hariMasuk} hari</strong>.
-                <br />
-                • <strong>Perhitungan:</strong> {item.hariMasuk >= 26 ? `Mencapai target penuh (>= 26 hari) → Rp ${item.gajiPokokStandar.toLocaleString("id-ID")}` : `${item.hariMasuk} hari masuk x ${formatRupiah(item.dailyRate)} = ${formatRupiah(item.gajiPokok)}`}
-              </p>
+              {item.isStandby24h ? (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • <strong className="text-indigo-700 dark:text-indigo-400">Ketentuan Khusus 24 Jam Standby:</strong> Gaji pokok ditetapkan tetap sebesar <strong>{formatRupiah(item.gajiPokok)}</strong> per bulan tanpa hitungan gaji per hari.
+                </p>
+              ) : (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • Target standar: 26 hari kerja ({formatRupiah(item.gajiPokokStandar)} / bulan).
+                  <br />
+                  • Tarif per hari kerja masuk: <strong className="text-slate-800 dark:text-slate-200">{formatRupiah(item.dailyRate)}</strong>.
+                  <br />
+                  • Realisasi kehadiran staf: <strong className="text-slate-800 dark:text-slate-200">{item.hariMasuk} hari</strong>.
+                  <br />
+                  • <strong>Perhitungan:</strong> {item.hariMasuk >= 26 ? `Mencapai target penuh (>= 26 hari) → Rp ${item.gajiPokokStandar.toLocaleString("id-ID")}` : `${item.hariMasuk} hari masuk x ${formatRupiah(item.dailyRate)} = ${formatRupiah(item.gajiPokok)}`}
+                </p>
+              )}
             </div>
 
             {/* 2. Uang Makan */}

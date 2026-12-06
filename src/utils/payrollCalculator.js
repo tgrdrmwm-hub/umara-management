@@ -5,6 +5,7 @@
 
 export const WORK_DAYS_PER_MONTH = 26;
 export const LATE_LONG_PENALTY_PER_HOUR = 10000;
+export const STANDBY_FIXED_BASE_SALARY = 1000000;
 
 export function parseLateLongFromNotes(rawNotes = "") {
   const text = String(rawNotes || "");
@@ -621,8 +622,13 @@ export function calculateStaffSalary({
   const hariMasuk = hariTepatWaktu + hariTerlambat;
 
   // 1. Gaji Pokok
+  // Khusus staf 24 jam standby (Tegar Darmawan): gaji pokok tetap Rp 1.000.000 tanpa hitungan per hari
+  const gajiPokokStandar = isStandby24h ? STANDBY_FIXED_BASE_SALARY : scenario.baseSalary;
+  const dailyRate = isStandby24h ? 0 : scenario.dailyRate;
   let gajiPokok = 0;
-  if (hariMasuk >= WORK_DAYS_PER_MONTH) {
+  if (isStandby24h) {
+    gajiPokok = STANDBY_FIXED_BASE_SALARY;
+  } else if (hariMasuk >= WORK_DAYS_PER_MONTH) {
     gajiPokok = scenario.baseSalary;
   } else {
     gajiPokok = hariMasuk * scenario.dailyRate;
@@ -711,8 +717,8 @@ export function calculateStaffSalary({
 
     // Rincian Komponen Gaji
     gajiPokok,
-    gajiPokokStandar: scenario.baseSalary,
-    dailyRate: scenario.dailyRate,
+    gajiPokokStandar,
+    dailyRate,
 
     uangMakan,
     uangMakanPerHari,

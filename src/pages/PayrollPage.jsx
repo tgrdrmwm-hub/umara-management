@@ -777,7 +777,11 @@ export function PayrollPage() {
                         <div className="font-semibold text-slate-800 dark:text-slate-200">
                           {formatRupiah(item.gajiPokok)}
                         </div>
-                        {item.hariMasuk < 26 && (
+                        {item.isStandby24h ? (
+                          <div className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">
+                            Tetap (non-harian)
+                          </div>
+                        ) : item.hariMasuk < 26 && (
                           <div className="text-[10px] text-amber-600 dark:text-amber-400 font-mono">
                             {item.hariMasuk}x {formatRupiah(item.dailyRate)}
                           </div>
@@ -1060,6 +1064,8 @@ export function PayrollPage() {
                   Aturan Khusus Pekerjaan 24 Jam Standby (Tegar Darmawan)
                 </h4>
                 <p>
+                  • Gaji Pokok ditetapkan tetap sebesar <strong>Rp 1.000.000</strong> per bulan tanpa hitungan prorata harian.
+                  <br />
                   • Tidak ada potongan keterlambatan datang (Uang Tertib tetap utuh &amp; Potongan Terlambat Lama Rp 0).
                   <br />
                   • Saat terlambat, <strong>hanya berlaku potongan tunjangan makan &amp; transport</strong> sesuai skenario.

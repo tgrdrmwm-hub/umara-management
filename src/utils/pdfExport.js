@@ -330,7 +330,7 @@ export function buildPayrollPdfHtml({
     <div>
       Keterangan Presensi: <strong>H</strong> = Total Hari Masuk, <strong>T</strong> = Terlambat, <strong>I</strong> = Izin. Potongan Terlambat Lama = <strong>Rp 10.000 / jam</strong>.
       <br />
-      <span style="color:#64748b">Khusus Tegar Darmawan (24 jam standby): bebas potongan keterlambatan datang (hanya potong tunjangan makan &amp; transport), uang lembur (-).</span>
+      <span style="color:#64748b">Khusus Tegar Darmawan (24 jam standby): gaji pokok tetap Rp 1.000.000 (non-harian), bebas potongan keterlambatan datang (hanya potong tunjangan makan &amp; transport), uang lembur (-).</span>
     </div>
     <div class="sign-box">
       <div>Disetujui Oleh,</div>
