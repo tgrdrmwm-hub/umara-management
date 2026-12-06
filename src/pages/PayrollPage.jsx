@@ -72,6 +72,7 @@ export function PayrollPage() {
 
   const [staffSettings, setStaffSettings] = useState({});
   const [monthlyAdjustments, setMonthlyAdjustments] = useState({});
+  const [bonusDrafts, setBonusDrafts] = useState({});
   const [loading, setLoading] = useState(true);
 
   // Modals state
@@ -91,6 +92,7 @@ export function PayrollPage() {
     let mounted = true;
     async function loadData() {
       setLoading(true);
+      setBonusDrafts({});
       try {
         const [settings, monthlyRecords] = await Promise.all([
           fetchSalarySettings(),
@@ -206,6 +208,11 @@ export function PayrollPage() {
         selectedMonth,
       );
 
+      const liveBonus =
+        bonusDrafts[staff.key] !== undefined
+          ? Number(bonusDrafts[staff.key]) || 0
+          : adjustment.bonus || 0;
+
       const calculated = calculateStaffSalary({
         staffKey: staff.key,
         staffName: staff.name,
@@ -219,7 +226,7 @@ export function PayrollPage() {
         staffAttendance: staffAtt,
         manualOvertimeHours: adjustment.manualOvertimeHours !== undefined ? adjustment.manualOvertimeHours : null,
         manualLateLongHours: adjustment.manualLateLongHours !== undefined ? adjustment.manualLateLongHours : null,
-        bonus: adjustment.bonus || 0,
+        bonus: liveBonus,
         deductions: adjustment.deductions || 0,
         notes: adjustment.notes || "",
       });
@@ -231,7 +238,7 @@ export function PayrollPage() {
         _staffMeta: staff,
       };
     });
-  }, [staffList, staffSettings, monthlyAdjustments, allAttendance, selectedMonth]);
+  }, [staffList, staffSettings, monthlyAdjustments, bonusDrafts, allAttendance, selectedMonth]);
 
   // Filter hasil pencarian dan skenario
   const filteredPayroll = useMemo(() => {
@@ -361,9 +368,72 @@ export function PayrollPage() {
           ? { [String(saved.dbStaffName).toLowerCase().trim()]: { ...existingAdj, ...saved } }
           : {}),
       }));
+      setBonusDrafts((prev) => {
+        const next = { ...prev };
+        delete next[activeAdjustItem.staffKey];
+        return next;
+      });
       toast.success(`Penyesuaian gaji ${activeAdjustItem.staffName} berhasil disimpan`);
     } catch (err) {
       toast.error("Gagal menyimpan penyesuaian gaji");
+    }
+  };
+
+  // Simpan Bonus Atasan inline langsung dari kolom tabel
+  const handleBonusCommit = async (item) => {
+    if (!canEditPayroll) return;
+    const rawDraft = bonusDrafts[item.staffKey];
+    if (rawDraft === undefined) return;
+
+    const nextBonus = Math.max(0, Math.round(Number(rawDraft) || 0));
+    const { staff } = getStaffSaveContext(item.staffKey);
+    const lookupKeys = staff
+      ? [staff.key, staff.name, staff.defaultKey, staff.defaultName, staff.email]
+      : [item.staffKey, item.staffName];
+    const existingAdj = resolveStaffMapEntry(monthlyAdjustments, lookupKeys) || {};
+    const prevSavedBonus = Math.max(0, Math.round(Number(existingAdj.bonus) || 0));
+
+    setBonusDrafts((prev) => {
+      const next = { ...prev };
+      delete next[item.staffKey];
+      return next;
+    });
+
+    if (nextBonus === prevSavedBonus) return;
+
+    try {
+      const saved = await saveMonthlyAdjustment(
+        selectedMonth,
+        item.staffKey,
+        item.staffName,
+        {
+          ...existingAdj,
+          manualOvertimeHours:
+            existingAdj.manualOvertimeHours !== undefined
+              ? existingAdj.manualOvertimeHours
+              : item.jamLembur,
+          manualLateLongHours:
+            existingAdj.manualLateLongHours !== undefined
+              ? existingAdj.manualLateLongHours
+              : item.jamTerlambatLama,
+          bonus: nextBonus,
+          deductions: existingAdj.deductions || 0,
+          notes: existingAdj.notes || "",
+          dbStaffName: existingAdj.dbStaffName,
+          scenario: item.scenarioId,
+          symbol: item.positionSymbol,
+        },
+      );
+      setMonthlyAdjustments((prev) => ({
+        ...prev,
+        [item.staffKey]: { ...existingAdj, ...saved },
+        ...(saved.dbStaffName
+          ? { [String(saved.dbStaffName).toLowerCase().trim()]: { ...existingAdj, ...saved } }
+          : {}),
+      }));
+      toast.success(`Bonus atasan ${item.staffName} (${formatRupiah(nextBonus)}) disimpan`);
+    } catch {
+      toast.error(`Gagal menyimpan bonus ${item.staffName}`);
     }
   };
 
@@ -629,7 +699,7 @@ export function PayrollPage() {
           {...tableDrag.containerProps}
           className={`overflow-x-auto relative ${tableDrag.dragClassName}`}
         >
-          <table className="w-full text-left text-xs border-collapse min-w-[1050px]">
+          <table className="w-full text-left text-xs border-collapse min-w-[1180px]">
             {/* Table Header */}
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-semibold">
@@ -648,6 +718,7 @@ export function PayrollPage() {
                 <th className="py-3 px-3 text-right">Transport</th>
                 <th className="py-3 px-3 text-center min-w-[95px]">Uang Tertib</th>
                 <th className="py-3 px-3 text-right">Lembur</th>
+                <th className="py-3 px-3 text-right min-w-[145px]">Bonus Atasan</th>
                 <th className="py-3 px-4 text-right min-w-[120px]">Take Home Pay</th>
                 <th className="py-3 px-4 text-center min-w-[120px]">Aksi</th>
               </tr>
@@ -657,7 +728,7 @@ export function PayrollPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {filteredPayroll.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center text-slate-400">
+                  <td colSpan={13} className="py-12 text-center text-slate-400">
                     Tidak ada data staff yang cocok dengan filter.
                   </td>
                 </tr>
@@ -912,6 +983,56 @@ export function PayrollPage() {
                               {item.jamLembur} jam
                             </div>
                           </>
+                        )}
+                      </td>
+
+                      {/* Bonus Atasan */}
+                      <td className="py-3.5 px-3 text-right">
+                        {canEditPayroll ? (
+                          <div className="no-drag inline-flex flex-col items-end">
+                            <div className="flex items-center rounded-lg border border-slate-200 bg-white px-2 py-1 focus-within:border-emerald-500 focus-within:ring-1 focus-within:ring-emerald-500/30 dark:border-white/10 dark:bg-slate-800 transition">
+                              <span className="text-[11px] font-semibold text-slate-400 mr-1 select-none">
+                                Rp
+                              </span>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={
+                                  bonusDrafts[item.staffKey] !== undefined
+                                    ? bonusDrafts[item.staffKey]
+                                    : item.bonus > 0
+                                      ? String(item.bonus)
+                                      : ""
+                                }
+                                onChange={(e) => {
+                                  const digitsOnly = e.target.value.replace(/[^\d]/g, "");
+                                  setBonusDrafts((prev) => ({
+                                    ...prev,
+                                    [item.staffKey]: digitsOnly,
+                                  }));
+                                }}
+                                onBlur={() => handleBonusCommit(item)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                placeholder="0"
+                                aria-label={`Bonus atasan untuk ${item.staffName}`}
+                                title="Masukkan nominal bonus dari atasan — otomatis menambah Take Home Pay"
+                                className="w-24 bg-transparent text-right text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none placeholder:text-slate-400 tabular-nums"
+                              />
+                            </div>
+                            {item.bonus > 0 && (
+                              <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">
+                                +{formatRupiah(item.bonus)}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="font-semibold text-slate-800 dark:text-slate-200">
+                            {item.bonus > 0 ? `+${formatRupiah(item.bonus)}` : "-"}
+                          </div>
                         )}
                       </td>
 
