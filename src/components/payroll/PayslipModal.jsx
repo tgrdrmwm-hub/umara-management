@@ -246,19 +246,19 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                       </td>
                     </tr>
 
-                    {item.bonus > 0 && (
-                      <tr className="border-b border-slate-200">
-                        <td className="p-2.5 font-medium text-emerald-700">
-                          7. Bonus & Tunjangan Tambahan
-                          <span className="block text-[11px] text-slate-400">
-                            {item.notes ? `Catatan: ${item.notes}` : "Insentif / Tambahan khusus"}
-                          </span>
-                        </td>
-                        <td className="p-2.5 text-right font-bold text-emerald-700">
-                          +{formatRupiah(item.bonus)}
-                        </td>
-                      </tr>
-                    )}
+                    <tr className="border-b border-slate-200">
+                      <td className={`p-2.5 font-medium ${item.bonus > 0 ? "text-emerald-700" : "text-slate-700"}`}>
+                        7. Tambahan Bonus
+                        <span className="block text-[11px] text-slate-400">
+                          {item.bonus > 0
+                            ? (item.notes ? `Catatan: ${item.notes}` : "Tambahan bonus")
+                            : "Tidak ada tambahan bonus"}
+                        </span>
+                      </td>
+                      <td className={`p-2.5 text-right font-bold ${item.bonus > 0 ? "text-emerald-700" : "text-slate-900"}`}>
+                        {item.bonus > 0 ? `+${formatRupiah(item.bonus)}` : "-"}
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>

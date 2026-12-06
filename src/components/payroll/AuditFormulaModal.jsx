@@ -251,11 +251,11 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
               )}
             </div>
 
-            {/* 8. Bonus Atasan & Potongan Lain */}
+            {/* 8. Tambahan Bonus & Potongan Lain */}
             {(item.bonus > 0 || item.deductions > 0) && (
               <div className="p-3.5 rounded-xl border border-emerald-200/80 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20">
                 <div className="flex items-center justify-between font-semibold text-emerald-800 dark:text-emerald-300">
-                  <span>8. Bonus Atasan &amp; Penyesuaian</span>
+                  <span>8. Tambahan Bonus &amp; Penyesuaian</span>
                   <span className="font-bold">
                     {item.bonus >= item.deductions
                       ? `+${formatRupiah(item.bonus - item.deductions)}`
@@ -263,7 +263,7 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
                   </span>
                 </div>
                 <p className="mt-1 text-slate-600 dark:text-slate-400">
-                  • Bonus Atasan: <strong className="text-emerald-700 dark:text-emerald-400">+{formatRupiah(item.bonus || 0)}</strong>
+                  • Tambahan Bonus: <strong className="text-emerald-700 dark:text-emerald-400">+{formatRupiah(item.bonus || 0)}</strong>
                   {item.deductions > 0 && (
                     <>
                       <br />

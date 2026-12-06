@@ -379,7 +379,7 @@ export function PayrollPage() {
     }
   };
 
-  // Simpan Bonus Atasan inline langsung dari kolom tabel
+  // Simpan Bonus inline langsung dari kolom tabel
   const handleBonusCommit = async (item) => {
     if (!canEditPayroll) return;
     const rawDraft = bonusDrafts[item.staffKey];
@@ -431,7 +431,7 @@ export function PayrollPage() {
           ? { [String(saved.dbStaffName).toLowerCase().trim()]: { ...existingAdj, ...saved } }
           : {}),
       }));
-      toast.success(`Bonus atasan ${item.staffName} (${formatRupiah(nextBonus)}) disimpan`);
+      toast.success(`Bonus ${item.staffName} (${formatRupiah(nextBonus)}) disimpan`);
     } catch {
       toast.error(`Gagal menyimpan bonus ${item.staffName}`);
     }
@@ -718,7 +718,7 @@ export function PayrollPage() {
                 <th className="py-3 px-3 text-right">Transport</th>
                 <th className="py-3 px-3 text-center min-w-[95px]">Uang Tertib</th>
                 <th className="py-3 px-3 text-right">Lembur</th>
-                <th className="py-3 px-3 text-right min-w-[145px]">Bonus Atasan</th>
+                <th className="py-3 px-3 text-right min-w-[145px]">Bonus</th>
                 <th className="py-3 px-4 text-right min-w-[120px]">Take Home Pay</th>
                 <th className="py-3 px-4 text-center min-w-[120px]">Aksi</th>
               </tr>
@@ -986,7 +986,7 @@ export function PayrollPage() {
                         )}
                       </td>
 
-                      {/* Bonus Atasan */}
+                      {/* Bonus */}
                       <td className="py-3.5 px-3 text-right">
                         {canEditPayroll ? (
                           <div className="no-drag inline-flex flex-col items-end">
@@ -1018,8 +1018,8 @@ export function PayrollPage() {
                                   }
                                 }}
                                 placeholder="0"
-                                aria-label={`Bonus atasan untuk ${item.staffName}`}
-                                title="Masukkan nominal bonus dari atasan — otomatis menambah Take Home Pay"
+                                aria-label={`Bonus untuk ${item.staffName}`}
+                                title="Masukkan nominal tambahan bonus — otomatis menambah Take Home Pay"
                                 className="w-24 bg-transparent text-right text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none placeholder:text-slate-400 tabular-nums"
                               />
                             </div>
