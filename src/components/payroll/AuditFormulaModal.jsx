@@ -188,9 +188,26 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
                 <br />
                 • Basis Upah per Jam = {formatRupiah(item.upahDasarLembur)} / 173 = <strong className="text-slate-800 dark:text-slate-200">{formatRupiah(item.rateLemburPerJam)} / jam</strong>.
                 <br />
-                • Total Jam Lembur: <strong className="text-slate-800 dark:text-slate-200">{item.jamLembur} Jam</strong> (dihitung mulai dari jam 18:00 ke atas).
+                • Total Jam Lembur: <strong className="text-slate-800 dark:text-slate-200">{item.jamLembur} Jam</strong> (dihitung dari durasi kerja setelah memenuhi 9 jam 15 menit mulai 07:45 &amp; pulang ≥ 18:00; Sabtu wajib 6 jam 15 menit &amp; pulang ≥ 15:00, dibulatkan per 1 jam penuh).
                 <br />
                 • <strong>Perhitungan:</strong> {item.jamLembur} jam x {formatRupiah(item.rateLemburPerJam)} = {formatRupiah(item.uangLembur)}
+              </p>
+            </div>
+
+            {/* 7. Potongan Terlambat Lama */}
+            <div className="p-3.5 rounded-xl border border-rose-200/80 bg-rose-50/50 dark:border-rose-900/40 dark:bg-rose-950/20">
+              <div className="flex items-center justify-between font-semibold text-rose-800 dark:text-rose-300">
+                <span>7. Potongan Terlambat Lama</span>
+                <span className="font-bold">
+                  -{formatRupiah(item.potonganTerlambatLama || 0)}
+                </span>
+              </div>
+              <p className="mt-1 text-slate-600 dark:text-slate-400">
+                • Tarif potongan keterlambatan lama: <strong>{formatRupiah(item.ratePotonganTerlambatLama || 10000)} / jam</strong>.
+                <br />
+                • Total Jam Terlambat Lama: <strong className="text-slate-800 dark:text-slate-200">{item.jamTerlambatLama || 0} Jam</strong>.
+                <br />
+                • <strong>Perhitungan:</strong> {item.jamTerlambatLama || 0} jam x {formatRupiah(item.ratePotonganTerlambatLama || 10000)} = -{formatRupiah(item.potonganTerlambatLama || 0)}
               </p>
             </div>
           </div>

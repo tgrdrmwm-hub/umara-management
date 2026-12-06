@@ -4,6 +4,24 @@
  */
 
 export const WORK_DAYS_PER_MONTH = 26;
+export const LATE_LONG_PENALTY_PER_HOUR = 10000;
+
+export function parseLateLongFromNotes(rawNotes = "") {
+  const text = String(rawNotes || "");
+  const match = /\[TELAT_LAMA:(\d+(?:\.\d+)?)\]/i.exec(text);
+  const cleanNotes = text.replace(/\s*\[TELAT_LAMA:\d+(?:\.\d+)?\]\s*/gi, " ").trim();
+  return {
+    cleanNotes,
+    lateLongHours: match ? Number(match[1]) : undefined,
+  };
+}
+
+export function formatNotesWithLateLong(cleanNotes = "", lateLongHours = null) {
+  const stripped = parseLateLongFromNotes(cleanNotes).cleanNotes;
+  if (lateLongHours === null || lateLongHours === undefined) return stripped;
+  const tag = `[TELAT_LAMA:${Number(lateLongHours) || 0}]`;
+  return stripped ? `${stripped} ${tag}` : tag;
+}
 
 // Skenario Penggajian
 export const PAYROLL_SCENARIOS = {
@@ -73,18 +91,18 @@ export const POSITION_SYMBOLS = {
   },
 };
 
-// Data Profil Awal Staff dari Spesifikasi
+// Data Profil Default Jabatan & Simbol Staff (digunakan sebagai fallback metadata)
 export const DEFAULT_STAFF_ASSIGNMENTS = {
   anna: {
     key: "anna",
-    name: "Bu Anna",
+    name: "Christiana dyah",
     jobTitle: "HRD & Tax Senior Staff",
     symbol: "D", // 800.000 (Tax Senior / HRD)
     scenario: "tahap_1",
   },
   aulia: {
     key: "aulia",
-    name: "Aulia",
+    name: "Aulia Septiana",
     jobTitle: "Tax Senior Staff",
     symbol: "D", // 800.000
     scenario: "tahap_1",
@@ -145,14 +163,47 @@ export const DEFAULT_STAFF_ASSIGNMENTS = {
     symbol: "A", // 250.000
     scenario: "tahap_1",
   },
-  anggun: {
-    key: "anggun",
-    name: "Anggun",
-    jobTitle: "Tax Staff",
-    symbol: "B", // 400.000
-    scenario: "tahap_1",
-  },
 };
+
+/**
+ * Mengambil key kanonik yang stabil untuk seorang staf (berbasis prefix email akun,
+ * fallback ke nama atau ID) agar tidak berubah saat staf mengubah nama tampilan.
+ */
+export function getCanonicalStaffKey(user) {
+  if (!user) return "";
+  const email = String(user.email || "").toLowerCase().trim();
+  const emailPrefix = email.includes("@") ? email.split("@")[0].trim() : "";
+  const nameKey = String(user.name || "").toLowerCase().trim();
+  return emailPrefix || nameKey || String(user.id || "");
+}
+
+/**
+ * Mencari metadata default (jabatan, simbol, skenario) dari DEFAULT_STAFF_ASSIGNMENTS
+ * berdasarkan key kanonik, prefix email, atau nama user.
+ */
+export function findDefaultStaffAssignment(user) {
+  if (!user) return null;
+  const email = String(user.email || "").toLowerCase().trim();
+  const emailPrefix = email.includes("@") ? email.split("@")[0].trim() : "";
+  const nameKey = String(user.name || "").toLowerCase().trim();
+
+  if (emailPrefix && DEFAULT_STAFF_ASSIGNMENTS[emailPrefix]) {
+    return DEFAULT_STAFF_ASSIGNMENTS[emailPrefix];
+  }
+  if (nameKey && DEFAULT_STAFF_ASSIGNMENTS[nameKey]) {
+    return DEFAULT_STAFF_ASSIGNMENTS[nameKey];
+  }
+
+  return (
+    Object.values(DEFAULT_STAFF_ASSIGNMENTS).find((def) => {
+      const defName = def.name.toLowerCase();
+      return (
+        defName === nameKey ||
+        (nameKey && (defName.includes(nameKey) || nameKey.includes(def.key)))
+      );
+    }) || null
+  );
+}
 
 /**
  * Format angka ke format Rupiah standar
@@ -201,12 +252,33 @@ export function terbilang(angka) {
 }
 
 /**
- * Filter data presensi untuk staf tertentu pada bulan yang dipilih
+ * Mengembalikan rentang tanggal cutoff penggajian Umara untuk bulan target `YYYY-MM`:
+ * dari tanggal 27 bulan sebelumnya s/d tanggal 26 bulan target.
+ */
+export function getPayrollCutoffRange(yearMonth = "") {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || "").trim());
+  if (!match) return null;
+  const year = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  if (month < 1 || month > 12) return null;
+
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  return {
+    startDate: `${prevYear}-${String(prevMonth).padStart(2, "0")}-27`,
+    endDate: `${year}-${String(month).padStart(2, "0")}-26`,
+  };
+}
+
+/**
+ * Filter data presensi untuk staf tertentu pada periode cutoff bulan yang dipilih
+ * (tgl 27 bulan sebelumnya s/d tgl 26 bulan target)
  * @param {Array} attendanceList - seluruh riwayat attendance
  * @param {string} staffIdentifier - nama atau id staf
- * @param {string} yearMonth - format 'YYYY-MM' (contoh: '2026-10')
+ * @param {string} yearMonth - format 'YYYY-MM' (contoh: '2026-11' => 2026-10-27 s/d 2026-11-26)
  */
 export function filterStaffAttendance(attendanceList = [], staffIdentifier = "", yearMonth = "") {
+  const cutoffRange = getPayrollCutoffRange(yearMonth);
   const identifiers = (Array.isArray(staffIdentifier) ? staffIdentifier : [staffIdentifier])
     .filter(Boolean)
     .map((s) => String(s).toLowerCase().trim());
@@ -221,49 +293,116 @@ export function filterStaffAttendance(attendanceList = [], staffIdentifier = "",
 
   return attendanceList.filter((att) => {
     if (!att.date) return false;
-    if (yearMonth && !att.date.startsWith(yearMonth)) return false;
+    if (cutoffRange) {
+      if (att.date < cutoffRange.startDate || att.date > cutoffRange.endDate) return false;
+    } else if (yearMonth && !att.date.startsWith(yearMonth)) {
+      return false;
+    }
 
     const attStaff = String(att.staff || "").toLowerCase().trim();
     if (!attStaff) return false;
 
     const attWithoutTitle = attStaff.replace(/^(bu|pak)\s+/i, "").trim();
+    const attFirstWord = attWithoutTitle.split(/\s+/)[0] || "";
 
     for (const v of variants) {
-      if (
-        attStaff === v ||
-        attWithoutTitle === v ||
-        attStaff.includes(v) ||
-        v.includes(attStaff) ||
-        (attWithoutTitle && (attWithoutTitle.includes(v) || v.includes(attWithoutTitle)))
-      ) {
+      if (attStaff === v || attWithoutTitle === v) {
         return true;
+      }
+      if (v.length >= 3) {
+        if (
+          attWithoutTitle.startsWith(`${v} `) ||
+          v.startsWith(`${attWithoutTitle} `)
+        ) {
+          return true;
+        }
+        // Dukung variasi panggilan pada nama depan saja (mis. "Septi" <-> "Septia Rahmadani"),
+        // tanpa mencocokkan nama belakang milik staf lain (mis. "Aulia Septiana").
+        if (!v.includes(" ") && v.length >= 4 && attFirstWord.startsWith(v)) {
+          return true;
+        }
+        if (
+          !attWithoutTitle.includes(" ") &&
+          attWithoutTitle.length >= 4 &&
+          v.split(/\s+/)[0].startsWith(attWithoutTitle)
+        ) {
+          return true;
+        }
       }
     }
     return false;
   });
 }
 
+function parseTimeMinutes(timeStr) {
+  if (!timeStr) return null;
+  const parts = String(timeStr).trim().split(":");
+  if (parts.length < 2) return null;
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
 /**
- * Menghitung jam lembur otomatis dari jam pulang presensi jika melebihi jam 18:00
- * Aturan: Lembur dihitung mulai dari jam 18:00 (setelah itu baru dihitung lembur).
+ * Menghitung jam lembur otomatis dari presensi sesuai aturan Umara:
+ * - Jam kerja mulai dihitung paling cepat dari 07:45.
+ * - Senin–Jumat: wajib 9 jam 15 menit (555 mnt) & pulang >= 18:00; kelebihan dibulatkan 1 jam penuh.
+ * - Sabtu: wajib 6 jam 15 menit (375 mnt) & pulang >= 15:00; kelebihan dibulatkan 1 jam penuh.
+ * - Minggu: 0 (kecuali diinput manual).
  */
 export function estimateOvertimeFromAttendance(staffAttendance = []) {
+  const EARLIEST_START_MIN = 7 * 60 + 45; // 07:45
+  const WEEKDAY_REQUIRED_MIN = 9 * 60 + 15; // 9 jam 15 menit (07:45 - 17:00)
+  const SATURDAY_REQUIRED_MIN = 6 * 60 + 15; // 6 jam 15 menit (07:45 - 14:00)
+
   let overtimeHours = 0;
   staffAttendance.forEach((att) => {
-    if (!att.checkOut) return;
-    const parts = att.checkOut.split(":");
-    if (parts.length >= 2) {
-      const outHour = parseInt(parts[0], 10);
-      const outMin = parseInt(parts[1], 10);
-      const totalMinutes = outHour * 60 + outMin;
-      // Lembur dihitung mulai jam 18:00 (1080 menit). Setelah jam 18:00 baru dihitung lembur.
-      if (totalMinutes > 1080) {
-        const extraHours = (totalMinutes - 1080) / 60;
-        overtimeHours += Math.floor(extraHours * 2) / 2; // kelipatan 0.5 jam
-      }
+    if (!att.checkIn || !att.checkOut || !att.date) return;
+    const dateParts = String(att.date).split("-").map(Number);
+    if (dateParts.length !== 3 || dateParts.some(Number.isNaN)) return;
+    const dayOfWeek = new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2])).getUTCDay();
+    if (dayOfWeek === 0) return;
+
+    const inMinutes = parseTimeMinutes(att.checkIn);
+    const outMinutes = parseTimeMinutes(att.checkOut);
+    if (inMinutes === null || outMinutes === null) return;
+
+    const effectiveIn = Math.max(inMinutes, EARLIEST_START_MIN);
+    const isSaturday = dayOfWeek === 6;
+    const minCheckOut = isSaturday ? 15 * 60 : 18 * 60;
+    const requiredDuration = isSaturday ? SATURDAY_REQUIRED_MIN : WEEKDAY_REQUIRED_MIN;
+    const extraMinutes = outMinutes - effectiveIn - requiredDuration;
+
+    if (outMinutes >= minCheckOut && extraMinutes >= 60) {
+      overtimeHours += Math.floor(extraMinutes / 60);
     }
   });
   return overtimeHours;
+}
+
+/**
+ * Menghitung jam terlambat lama otomatis dari check-in presensi (kecuali Izin):
+ * - 09:00-09:59 => 1 jam, 10:00-10:59 => 2 jam, 11:00-11:59 => 3 jam,
+ * - 12:00-13:59 => 4 jam (potong jam istirahat), 14:00+ => 5+ jam.
+ */
+export function estimateLateLongHoursFromAttendance(staffAttendance = []) {
+  let lateLongHours = 0;
+  staffAttendance.forEach((att) => {
+    const rawStatus = (att.status || "").toLowerCase().trim();
+    if (["izin", "sakit", "remote"].includes(rawStatus)) return;
+    const inMinutes = parseTimeMinutes(att.checkIn);
+    if (inMinutes === null || inMinutes < 9 * 60) return;
+
+    if (inMinutes < 12 * 60) {
+      lateLongHours += Math.floor((inMinutes - 8 * 60) / 60);
+    } else if (inMinutes < 14 * 60) {
+      lateLongHours += 4;
+    } else {
+      lateLongHours += 5 + Math.floor((inMinutes - 14 * 60) / 60);
+    }
+  });
+  return lateLongHours;
 }
 
 /**
@@ -402,8 +541,10 @@ export function determineScenarioFromJoinDate(joinDateStr, targetYearMonth) {
  *    - Rumus: 1/173 x (Gaji Pokok + Total Tunjangan) per jam.
  *    - Rate per jam: Math.round((baseSalary + standardAllowances) / 173).
  *    - Total = jamLembur * rateLemburPerJam.
- * 7. Total Bersih:
- *    - Gaji Pokok + Uang Makan + Uang Transport + Uang Tertib + Uang Jabatan + Uang Lembur + Bonus - Potongan.
+ * 7. Potongan Terlambat Lama:
+ *    - Rp 10.000 per jam keterlambatan lama (jamTerlambatLama x 10.000).
+ * 8. Total Bersih:
+ *    - Gaji Pokok + Uang Makan + Uang Transport + Uang Tertib + Uang Jabatan + Uang Lembur + Bonus - (Potongan Terlambat Lama + Potongan Lain).
  */
 export function calculateStaffSalary({
   staffKey = "",
@@ -416,6 +557,7 @@ export function calculateStaffSalary({
   targetYearMonth = "",
   staffAttendance = [],
   manualOvertimeHours = null,
+  manualLateLongHours = null,
   bonus = 0,
   deductions = 0,
   notes = "",
@@ -434,10 +576,11 @@ export function calculateStaffSalary({
 
   staffAttendance.forEach((att) => {
     const rawStatus = (att.status || "").toLowerCase().trim();
-    // Aturan kantor Umara: check-in setelah jam 08:00 terhitung terlambat
+    // Prioritaskan status eksplisit dari data presensi (Hadir / Terlambat / Izin);
+    // fallback ke check-in > 08:00 hanya jika status belum diisi.
     const checkInStr = (att.checkIn || "").trim();
     const isLateByCheckIn = Boolean(checkInStr && checkInStr.slice(0, 5) > "08:00");
-    const isLate = rawStatus === "terlambat" || (rawStatus === "hadir" && isLateByCheckIn);
+    const isLate = rawStatus === "terlambat" || (!rawStatus && isLateByCheckIn);
 
     if (isLate) {
       hariTerlambat++;
@@ -498,14 +641,22 @@ export function calculateStaffSalary({
 
   const uangLembur = Math.round(jamLembur * rateLemburPerJam);
 
-  // 7. Bonus & Potongan Tambahan
+  // 7. Potongan Terlambat Lama (Rp 10.000 / jam), Bonus & Potongan Tambahan
+  const jamTerlambatLama =
+    manualLateLongHours !== null && manualLateLongHours !== undefined
+      ? Math.max(0, Number(manualLateLongHours) || 0)
+      : estimateLateLongHoursFromAttendance(staffAttendance);
+  const ratePotonganTerlambatLama = LATE_LONG_PENALTY_PER_HOUR;
+  const potonganTerlambatLama = Math.round(jamTerlambatLama * ratePotonganTerlambatLama);
+
   const bonusVal = Number(bonus) || 0;
   const deductionsVal = Number(deductions) || 0;
+  const totalPotongan = potonganTerlambatLama + deductionsVal;
 
   // 8. Total Gaji Bersih (Take Home Pay)
   const totalGaji = Math.max(
     0,
-    gajiPokok + uangMakan + uangTransport + uangTertib + uangJabatan + uangLembur + bonusVal - deductionsVal
+    gajiPokok + uangMakan + uangTransport + uangTertib + uangJabatan + uangLembur + bonusVal - totalPotongan
   );
 
   return {
@@ -552,8 +703,12 @@ export function calculateStaffSalary({
     uangLembur,
     upahDasarLembur,
 
+    jamTerlambatLama,
+    ratePotonganTerlambatLama,
+    potonganTerlambatLama,
     bonus: bonusVal,
     deductions: deductionsVal,
+    totalPotongan,
     totalGaji,
     totalGajiTerbilang: terbilang(totalGaji),
     notes,

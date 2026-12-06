@@ -292,6 +292,9 @@ create table if not exists public.payroll_records (
   unique (month, staff_name)
 );
 
+ALTER TABLE public.payroll_records
+  ADD COLUMN IF NOT EXISTS jam_terlambat_lama numeric NOT NULL DEFAULT 0;
+
 alter table public.staff_salary_settings enable row level security;
 alter table public.payroll_records enable row level security;
 

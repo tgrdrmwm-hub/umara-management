@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   Clock,
   Award,
-  FileSpreadsheet,
   Users,
   Building,
   HelpCircle,
@@ -34,13 +33,18 @@ import {
   WORK_DAYS_PER_MONTH,
   formatRupiah,
   filterStaffAttendance,
+  getPayrollCutoffRange,
   calculateStaffSalary,
+  getCanonicalStaffKey,
+  findDefaultStaffAssignment,
 } from "../utils/payrollCalculator";
+import { exportPayrollPdf } from "../utils/pdfExport";
 import {
   fetchSalarySettings,
   updateStaffSalarySetting,
   fetchMonthlyPayrollRecords,
   saveMonthlyAdjustment,
+  resolveStaffMapEntry,
 } from "../services/payrollService";
 import { PayslipModal } from "../components/payroll/PayslipModal";
 import { AuditFormulaModal } from "../components/payroll/AuditFormulaModal";
@@ -103,57 +107,70 @@ export function PayrollPage() {
     };
   }, [selectedMonth]);
 
-  // Gabungkan daftar staf unik dari DB + default profil yang diminta pengguna
+  // Bangun daftar staf unik hanya dari database users yang aktif (non-owner, non-magang)
   const staffList = useMemo(() => {
     const list = [];
-    const seen = new Set();
+    const seenIds = new Set();
+    const seenEmails = new Set();
+    const usedKeys = new Set();
+    const defaultOrder = Object.keys(DEFAULT_STAFF_ASSIGNMENTS);
 
-    // 1. Masukkan default staff yang ditentukan
-    Object.entries(DEFAULT_STAFF_ASSIGNMENTS).forEach(([key, def]) => {
-      seen.add(key.toLowerCase());
-      // Cari jika ada user DB yang cocok
-      const matchedUser = dbUsers.find(
-        (u) =>
-          u.name?.toLowerCase().includes(key) ||
-          key.includes(u.name?.toLowerCase() || "") ||
-          u.email?.toLowerCase().includes(key),
-      );
-
-      list.push({
-        key,
-        name: def.name,
-        email: matchedUser?.email || `${key}@umaratax.com`,
-        dbUser: matchedUser || null,
-        defaultJobTitle: def.jobTitle,
-        defaultSymbol: def.symbol,
-        defaultScenario: def.scenario,
-      });
-    });
-
-    // 2. Masukkan staf dari database yang belum masuk (kecuali owner / magang tertentu jika ada)
     dbUsers.forEach((u) => {
       const uName = (u.name || "").trim();
       const uKey = uName.toLowerCase();
-      // Skip Bu Uma (Owner) dari daftar penerima gaji staff
+      const uRole = (u.role || "").toLowerCase().trim();
+      const uStatus = (u.status || "active").toLowerCase().trim();
+      const uEmail = (u.email || "").toLowerCase().trim();
+
+      // Skip Bu Uma (Owner), akun magang, serta user yang berstatus non-aktif
       if (
-        u.role === "owner" ||
+        uStatus !== "active" ||
+        uRole === "owner" ||
+        uRole === "magang" ||
         uKey.includes("owner") ||
-        uKey.includes("umatun")
+        uKey.includes("umatun") ||
+        uKey === "magang"
       ) {
         return;
       }
-      if (!seen.has(uKey)) {
-        seen.add(uKey);
-        list.push({
-          key: uKey,
-          name: uName || u.email?.split("@")[0] || "Staff",
-          email: u.email,
-          dbUser: u,
-          defaultJobTitle: u.role === "developer" ? "Developer IT" : "Tax Staff",
-          defaultSymbol: u.role === "developer" ? "D" : "B",
-          defaultScenario: "tahap_1",
-        });
+
+      // Deduplikasi berdasarkan ID dan email agar 1 akun hanya tampil 1 baris
+      if (u.id && seenIds.has(u.id)) return;
+      if (uEmail && seenEmails.has(uEmail)) return;
+      if (u.id) seenIds.add(u.id);
+      if (uEmail) seenEmails.add(uEmail);
+
+      let canonicalKey = getCanonicalStaffKey(u);
+      if (!canonicalKey || usedKeys.has(canonicalKey)) {
+        canonicalKey = uEmail || String(u.id) || uKey;
       }
+      usedKeys.add(canonicalKey);
+
+      const defaultDef = findDefaultStaffAssignment(u);
+      const displayName = uName || uEmail.split("@")[0] || "Staff";
+
+      list.push({
+        key: canonicalKey,
+        name: displayName,
+        email: u.email || "",
+        dbUser: u,
+        defaultKey: defaultDef?.key || "",
+        defaultName: defaultDef?.name || "",
+        defaultJobTitle:
+          defaultDef?.jobTitle || (uRole === "developer" ? "Developer IT" : "Tax Staff"),
+        defaultSymbol:
+          defaultDef?.symbol || (uRole === "developer" ? "D" : "B"),
+        defaultScenario: defaultDef?.scenario || "tahap_1",
+      });
+    });
+
+    list.sort((a, b) => {
+      const idxA = defaultOrder.indexOf(a.defaultKey || a.key);
+      const idxB = defaultOrder.indexOf(b.defaultKey || b.key);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.name.localeCompare(b.name, "id");
     });
 
     return list;
@@ -162,18 +179,25 @@ export function PayrollPage() {
   // Hitung Penggajian untuk seluruh staf
   const payrollCalculations = useMemo(() => {
     return staffList.map((staff) => {
-      const setting = staffSettings[staff.key] || {};
-      const adjustment = monthlyAdjustments[staff.key] || {};
+      const lookupKeys = [
+        staff.key,
+        staff.name,
+        staff.defaultKey,
+        staff.defaultName,
+        staff.email,
+      ];
+      const setting = resolveStaffMapEntry(staffSettings, lookupKeys) || {};
+      const adjustment = resolveStaffMapEntry(monthlyAdjustments, lookupKeys) || {};
 
       const joinDate = staff.dbUser?.joinDate || setting.joinDate || "";
       const scenarioId = setting.scenario || null; // auto-detect dari joinDate jika belum dipilih manual
       const positionSymbol = setting.symbol || staff.defaultSymbol || "A";
       const jobTitle = setting.jobTitle || staff.defaultJobTitle;
 
-      // Filter presensi untuk staf ini pada bulan terpilih (mencocokkan nama, key, dbUser name, dan email)
+      // Filter presensi untuk staf ini pada bulan terpilih (tanpa mencocokkan domain email)
       const staffAtt = filterStaffAttendance(
         allAttendance,
-        [staff.name, staff.key, staff.dbUser?.name, staff.email],
+        [staff.name, staff.key, staff.defaultKey, staff.defaultName],
         selectedMonth,
       );
 
@@ -188,6 +212,7 @@ export function PayrollPage() {
         targetYearMonth: selectedMonth,
         staffAttendance: staffAtt,
         manualOvertimeHours: adjustment.manualOvertimeHours !== undefined ? adjustment.manualOvertimeHours : null,
+        manualLateLongHours: adjustment.manualLateLongHours !== undefined ? adjustment.manualLateLongHours : null,
         bonus: adjustment.bonus || 0,
         deductions: adjustment.deductions || 0,
         notes: adjustment.notes || "",
@@ -197,6 +222,7 @@ export function PayrollPage() {
         ...calculated,
         staffEmail: staff.email,
         dbUser: staff.dbUser,
+        _staffMeta: staff,
       };
     });
   }, [staffList, staffSettings, monthlyAdjustments, allAttendance, selectedMonth]);
@@ -230,16 +256,37 @@ export function PayrollPage() {
     };
   }, [payrollCalculations]);
 
+  // Helper mengambil metadata staf & pengaturan eksisting untuk simpan konsisten
+  const getStaffSaveContext = (staffKey) => {
+    const staff = staffList.find((s) => s.key === staffKey);
+    const lookupKeys = staff
+      ? [staff.key, staff.name, staff.defaultKey, staff.defaultName, staff.email]
+      : [staffKey];
+    const existingSetting = resolveStaffMapEntry(staffSettings, lookupKeys);
+    return { staff, existingSetting };
+  };
+
   // Ubah Skenario Gaji Staf
   const handleScenarioChange = async (staffKey, newScenario) => {
     if (!canEditPayroll) {
       return toast.error("Akses ditolak: Hanya Owner dan Developer yang dapat mengubah skenario gaji.");
     }
     try {
+      const { staff, existingSetting } = getStaffSaveContext(staffKey);
       const updated = await updateStaffSalarySetting(staffKey, {
+        name: staff?.name || staffKey,
+        dbStaffName: existingSetting?.dbStaffName,
+        jobTitle: existingSetting?.jobTitle || staff?.defaultJobTitle,
+        symbol: existingSetting?.symbol || staff?.defaultSymbol || "A",
         scenario: newScenario,
       });
-      setStaffSettings((prev) => ({ ...prev, [staffKey]: updated }));
+      setStaffSettings((prev) => ({
+        ...prev,
+        [staffKey]: updated,
+        ...(updated.dbStaffName
+          ? { [String(updated.dbStaffName).toLowerCase().trim()]: updated }
+          : {}),
+      }));
       toast.success(`Skenario gaji berhasil diperbarui`);
     } catch (err) {
       toast.error("Gagal memperbarui skenario gaji");
@@ -252,10 +299,21 @@ export function PayrollPage() {
       return toast.error("Akses ditolak: Hanya Owner dan Developer yang dapat mengubah simbol jabatan.");
     }
     try {
+      const { staff, existingSetting } = getStaffSaveContext(staffKey);
       const updated = await updateStaffSalarySetting(staffKey, {
+        name: staff?.name || staffKey,
+        dbStaffName: existingSetting?.dbStaffName,
+        jobTitle: existingSetting?.jobTitle || staff?.defaultJobTitle,
+        scenario: existingSetting?.scenario || staff?.defaultScenario || "tahap_1",
         symbol: newSymbol,
       });
-      setStaffSettings((prev) => ({ ...prev, [staffKey]: updated }));
+      setStaffSettings((prev) => ({
+        ...prev,
+        [staffKey]: updated,
+        ...(updated.dbStaffName
+          ? { [String(updated.dbStaffName).toLowerCase().trim()]: updated }
+          : {}),
+      }));
       const symInfo = POSITION_SYMBOLS[newSymbol];
       toast.success(`Simbol jabatan ${newSymbol} (${formatRupiah(symInfo?.amount || 0)}) disimpan`);
     } catch (err) {
@@ -270,18 +328,32 @@ export function PayrollPage() {
     }
     if (!activeAdjustItem) return;
     try {
-      await saveMonthlyAdjustment(
+      const { staff } = getStaffSaveContext(activeAdjustItem.staffKey);
+      const lookupKeys = staff
+        ? [staff.key, staff.name, staff.defaultKey, staff.defaultName, staff.email]
+        : [activeAdjustItem.staffKey, activeAdjustItem.staffName];
+      const existingAdj = resolveStaffMapEntry(monthlyAdjustments, lookupKeys);
+
+      const saved = await saveMonthlyAdjustment(
         selectedMonth,
         activeAdjustItem.staffKey,
         activeAdjustItem.staffName,
-        values
+        {
+          ...values,
+          dbStaffName: existingAdj?.dbStaffName,
+          scenario: activeAdjustItem.scenarioId,
+          symbol: activeAdjustItem.positionSymbol,
+        }
       );
       setMonthlyAdjustments((prev) => ({
         ...prev,
         [activeAdjustItem.staffKey]: {
-          ...prev[activeAdjustItem.staffKey],
-          ...values,
+          ...existingAdj,
+          ...saved,
         },
+        ...(saved.dbStaffName
+          ? { [String(saved.dbStaffName).toLowerCase().trim()]: { ...existingAdj, ...saved } }
+          : {}),
       }));
       toast.success(`Penyesuaian gaji ${activeAdjustItem.staffName} berhasil disimpan`);
     } catch (err) {
@@ -289,59 +361,32 @@ export function PayrollPage() {
     }
   };
 
-  // Ekspor Rekap Penggajian ke format CSV / Excel
-  const handleExportCSV = () => {
-    const headers = [
-      "Nama Staff",
-      "Jabatan",
-      "Skenario Gaji",
-      "Simbol Jabatan",
-      "Hari Masuk",
-      "Hari Tepat Waktu",
-      "Hari Terlambat",
-      "Gaji Pokok",
-      "Uang Makan",
-      "Uang Transport",
-      "Uang Tertib",
-      "Uang Jabatan",
-      "Jam Lembur",
-      "Uang Lembur",
-      "Bonus",
-      "Potongan",
-      "Total Gaji Bersih",
-      "Catatan",
-    ];
+  // Ekspor Rekap Penggajian ke format PDF rapi (A4 Landscape)
+  const handleExportPdf = () => {
+    if (filteredPayroll.length === 0) {
+      return toast.error("Tidak ada data gaji untuk diekspor.");
+    }
+    const cutoff = getPayrollCutoffRange(selectedMonth);
+    const fmtDate = (d) =>
+      new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    const periodLabel = cutoff
+      ? `Periode ${selectedMonth} (${fmtDate(cutoff.startDate)} – ${fmtDate(cutoff.endDate)})`
+      : `Periode ${selectedMonth}`;
 
-    const rows = filteredPayroll.map((item) => [
-      `"${item.staffName}"`,
-      `"${item.jobTitle}"`,
-      `"${item.scenarioName}"`,
-      `"${item.positionSymbol}"`,
-      item.hariMasuk,
-      item.hariTepatWaktu,
-      item.hariTerlambat,
-      item.gajiPokok,
-      item.uangMakan,
-      item.uangTransport,
-      item.uangTertib,
-      item.uangJabatan,
-      item.jamLembur,
-      item.uangLembur,
-      item.bonus,
-      item.deductions,
-      item.totalGaji,
-      `"${item.notes || ""}"`,
-    ]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Rekap_Gaji_Umara_${selectedMonth}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Rekap gaji berhasil diekspor ke CSV");
+    const opened = exportPayrollPdf({
+      selectedMonth,
+      periodLabel,
+      items: filteredPayroll,
+    });
+    if (!opened) {
+      toast.error("Popup diblokir browser. Izinkan popup untuk mencetak/simpan PDF.");
+      return;
+    }
+    toast.success("Pratinjau PDF siap — pilih 'Save as PDF' untuk menyimpan.");
   };
 
   return (
@@ -386,6 +431,20 @@ export function PayrollPage() {
               onChange={(e) => setSelectedMonth(e.target.value)}
               className="text-xs font-bold text-slate-800 dark:text-slate-100 bg-transparent outline-none cursor-pointer"
             />
+            {(() => {
+              const range = getPayrollCutoffRange(selectedMonth);
+              if (!range) return null;
+              const fmt = (d) =>
+                new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", {
+                  day: "numeric",
+                  month: "short",
+                });
+              return (
+                <span className="text-[11px] font-medium text-slate-400 border-l border-slate-200 dark:border-white/10 pl-2">
+                  {fmt(range.startDate)} – {fmt(range.endDate)}
+                </span>
+              );
+            })()}
           </div>
 
           <Button
@@ -400,11 +459,11 @@ export function PayrollPage() {
 
           <Button
             size="sm"
-            onClick={handleExportCSV}
+            onClick={handleExportPdf}
             className="gap-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
           >
-            <FileSpreadsheet className="h-4 w-4" />
-            <span>Ekspor Excel/CSV</span>
+            <Printer className="h-4 w-4" />
+            <span>Ekspor PDF</span>
           </Button>
         </div>
       </motion.div>
@@ -541,7 +600,7 @@ export function PayrollPage() {
                 <th className="py-2.5 px-3 text-center min-w-[125px]">
                   <div>Presensi Bulan Ini</div>
                   <div className="text-[10px] font-normal text-slate-400 dark:text-slate-400">
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">H</span>: Hadir • <span className="text-rose-600 dark:text-rose-400 font-semibold">T</span>: Telat • <span className="font-semibold">d</span>: Hari
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">H</span>: Hadir • <span className="text-rose-600 dark:text-rose-400 font-semibold">T</span>: Telat • <span className="text-sky-600 dark:text-sky-400 font-semibold">I</span>: Izin
                   </div>
                 </th>
                 <th className="py-3 px-3 text-right">Gaji Pokok</th>
@@ -672,9 +731,9 @@ export function PayrollPage() {
                         <div className="inline-flex items-center gap-1.5 font-mono text-xs">
                           <span
                             className="text-emerald-700 dark:text-emerald-400 font-bold"
-                            title="Hadir Tepat Waktu"
+                            title={`Hadir / Total Masuk (${item.hariTepatWaktu} tepat waktu)`}
                           >
-                            {item.hariTepatWaktu}H
+                            {item.hariMasuk}H
                           </span>
                           <span className="text-slate-300">/</span>
                           <span
@@ -688,8 +747,15 @@ export function PayrollPage() {
                             {item.hariTerlambat}T
                           </span>
                           <span className="text-slate-300">/</span>
-                          <span className="text-slate-500" title="Total Masuk">
-                            {item.hariMasuk}d
+                          <span
+                            className={`font-bold ${item.hariIzin > 0 ? "text-sky-600 dark:text-sky-400" : "text-slate-400"}`}
+                            title={
+                              item.hariIzin > 0
+                                ? `Izin ${item.hariIzin} hari`
+                                : "Tidak ada izin"
+                            }
+                          >
+                            {item.hariIzin}I
                           </span>
                         </div>
                         <div className="text-[10px] text-slate-400">
@@ -767,9 +833,14 @@ export function PayrollPage() {
                         <div className="font-black text-sm text-emerald-600 dark:text-emerald-400">
                           {formatRupiah(item.totalGaji)}
                         </div>
-                        {(item.bonus > 0 || item.deductions > 0) && (
+                        {(item.bonus > 0 || item.deductions > 0 || (item.potonganTerlambatLama || 0) > 0) && (
                           <div className="text-[10px] text-slate-400">
                             {item.bonus > 0 && `+${formatRupiah(item.bonus)} `}
+                            {(item.potonganTerlambatLama || 0) > 0 && (
+                              <span className="text-rose-500">
+                                -{formatRupiah(item.potonganTerlambatLama)} ({item.jamTerlambatLama}j telat lama){" "}
+                              </span>
+                            )}
                             {item.deductions > 0 && `-${formatRupiah(item.deductions)}`}
                           </div>
                         )}
@@ -876,6 +947,8 @@ export function PayrollPage() {
                   • Uang Tertib: Rp 260.000 (<strong>jika terlambat 1x saja: uang tertib HANGUS jadi Rp 0</strong>).
                   <br />
                   • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
+                  <br />
+                  • Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 
@@ -893,6 +966,8 @@ export function PayrollPage() {
                   • Uang Tertib: Rp 260.000 (jika terlambat 1x saja: uang tertib HANGUS).
                   <br />
                   • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
+                  <br />
+                  • Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 
@@ -910,6 +985,8 @@ export function PayrollPage() {
                   • Uang Tertib: Rp 260.000 (jika terlambat 1x saja: uang tertib HANGUS).
                   <br />
                   • Uang Lembur: 1/173 x (Gaji Pokok + Total Tunjangan Tetap) per jam.
+                  <br />
+                  • Potongan Terlambat Lama: Rp 10.000/jam.
                 </p>
               </div>
 

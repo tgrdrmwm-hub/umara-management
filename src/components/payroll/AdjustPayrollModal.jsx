@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { X, Clock, Award, MinusCircle, FileText, Check } from "lucide-react";
-import { formatRupiah } from "../../utils/payrollCalculator";
+import { formatRupiah, LATE_LONG_PENALTY_PER_HOUR } from "../../utils/payrollCalculator";
 import { Button } from "../ui/Button";
 
 export function AdjustPayrollModal({
@@ -11,6 +11,7 @@ export function AdjustPayrollModal({
   onSave,
 }) {
   const [jamLembur, setJamLembur] = useState(0);
+  const [jamTerlambatLama, setJamTerlambatLama] = useState(0);
   const [bonus, setBonus] = useState(0);
   const [deductions, setDeductions] = useState(0);
   const [notes, setNotes] = useState("");
@@ -19,6 +20,7 @@ export function AdjustPayrollModal({
   useEffect(() => {
     if (payrollItem) {
       setJamLembur(payrollItem.jamLembur || 0);
+      setJamTerlambatLama(payrollItem.jamTerlambatLama || 0);
       setBonus(payrollItem.bonus || 0);
       setDeductions(payrollItem.deductions || 0);
       setNotes(payrollItem.notes || "");
@@ -33,6 +35,7 @@ export function AdjustPayrollModal({
     try {
       await onSave({
         manualOvertimeHours: Number(jamLembur) || 0,
+        manualLateLongHours: Number(jamTerlambatLama) || 0,
         bonus: Number(bonus) || 0,
         deductions: Number(deductions) || 0,
         notes: notes.trim(),
@@ -45,6 +48,8 @@ export function AdjustPayrollModal({
 
   const estimatedRate = payrollItem.rateLemburPerJam || 0;
   const estimatedOvertimeTotal = Math.round(Number(jamLembur || 0) * estimatedRate);
+  const lateLongPenaltyRate = payrollItem.ratePotonganTerlambatLama || LATE_LONG_PENALTY_PER_HOUR;
+  const estimatedLateLongPenalty = Math.round(Number(jamTerlambatLama || 0) * lateLongPenaltyRate);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -87,7 +92,27 @@ export function AdjustPayrollModal({
               />
             </div>
             <p className="text-[11px] text-slate-400 mt-1">
-              Tarif: {formatRupiah(estimatedRate)}/jam. Total uang lembur: <strong className="text-slate-700 dark:text-slate-300">{formatRupiah(estimatedOvertimeTotal)}</strong>. (Lembur presensi dihitung otomatis mulai dari jam 18:00 ke atas).
+              Tarif: {formatRupiah(estimatedRate)}/jam. Total uang lembur: <strong className="text-slate-700 dark:text-slate-300">{formatRupiah(estimatedOvertimeTotal)}</strong>. (Lembur dihitung per 1 jam penuh setelah durasi kerja ≥ 9 jam 15 mnt mulai 07:45 &amp; pulang ≥ 18:00; Sabtu ≥ 6 jam 15 mnt &amp; pulang ≥ 15:00).
+            </p>
+          </div>
+
+          {/* Jam Terlambat Lama */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+              <MinusCircle className="h-3.5 w-3.5 text-rose-500" />
+              Jam Terlambat Lama (Jam):
+            </label>
+            <input
+              type="number"
+              step="1"
+              min="0"
+              value={jamTerlambatLama}
+              onChange={(e) => setJamTerlambatLama(e.target.value)}
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
+              placeholder="0"
+            />
+            <p className="text-[11px] text-slate-400 mt-1">
+              Tarif potongan: {formatRupiah(lateLongPenaltyRate)}/jam. Total potongan: <strong className="text-rose-600 dark:text-rose-400">-{formatRupiah(estimatedLateLongPenalty)}</strong>.
             </p>
           </div>
 

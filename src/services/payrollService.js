@@ -1,5 +1,9 @@
 import { supabase } from "./supabase";
-import { DEFAULT_STAFF_ASSIGNMENTS } from "../utils/payrollCalculator";
+import {
+  DEFAULT_STAFF_ASSIGNMENTS,
+  parseLateLongFromNotes,
+  formatNotesWithLateLong,
+} from "../utils/payrollCalculator";
 
 const STORAGE_SETTINGS_KEY = "umara_payroll_staff_settings_v1";
 const STORAGE_RECORDS_KEY = "umara_payroll_monthly_records_v1";
@@ -75,10 +79,11 @@ export async function fetchSalarySettings() {
     if (data && data.length > 0) {
       const merged = { ...localSettings };
       data.forEach((row) => {
-        const key = String(row.staff_name).toLowerCase();
+        const key = String(row.staff_name).toLowerCase().trim();
         merged[key] = {
           key,
           name: row.staff_name,
+          dbStaffName: row.staff_name,
           jobTitle: row.job_title || merged[key]?.jobTitle || "",
           scenario: row.scenario || "tahap_1",
           symbol: row.position_symbol || "A",
@@ -96,12 +101,30 @@ export async function fetchSalarySettings() {
 }
 
 /**
+ * Mencari entri pengaturan/penyesuaian gaji berdasarkan beberapa kandidat key
+ * (staffKey kanonik, nama lengkap di DB, email) agar data lama tetap terbaca
+ * meskipun nama tampilan staf berubah.
+ */
+export function resolveStaffMapEntry(map = {}, candidates = []) {
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const k = String(raw).toLowerCase().trim();
+    if (k && map[k]) {
+      return map[k];
+    }
+  }
+  return null;
+}
+
+/**
  * Simpan/Update konfigurasi gaji staf untuk satu staf
  */
 export async function updateStaffSalarySetting(staffKey, values) {
   const localSettings = getLocalSalarySettings();
-  const current = localSettings[staffKey] || { key: staffKey, name: values.name || staffKey };
-  
+  const aliasKeys = [staffKey, values.name, values.dbStaffName].filter(Boolean);
+  const existing = resolveStaffMapEntry(localSettings, aliasKeys);
+  const current = existing || { key: staffKey, name: values.name || staffKey };
+
   const updated = {
     ...current,
     ...values,
@@ -109,12 +132,20 @@ export async function updateStaffSalarySetting(staffKey, values) {
   };
 
   localSettings[staffKey] = updated;
+  // Sinkronkan juga key lama di localStorage jika sebelumnya tersimpan atas nama berbeda
+  if (updated.dbStaffName) {
+    const dbKey = String(updated.dbStaffName).toLowerCase().trim();
+    if (dbKey && dbKey !== staffKey) {
+      localSettings[dbKey] = updated;
+    }
+  }
   saveLocalSalarySettings(localSettings);
 
   if (supabase) {
     try {
+      const targetStaffName = updated.dbStaffName || updated.name || staffKey;
       const payload = {
-        staff_name: updated.name || staffKey,
+        staff_name: targetStaffName,
         job_title: updated.jobTitle || null,
         scenario: updated.scenario || "tahap_1",
         position_symbol: updated.symbol || "A",
@@ -132,6 +163,8 @@ export async function updateStaffSalarySetting(staffKey, values) {
 
   return updated;
 }
+
+export { parseLateLongFromNotes, formatNotesWithLateLong };
 
 /**
  * Ambil penyesuaian gaji per bulan
@@ -158,12 +191,16 @@ export async function fetchMonthlyPayrollRecords(month) {
 
     if (!error && data && data.length > 0) {
       data.forEach((row) => {
-        const staffKey = String(row.staff_name).toLowerCase();
+        const staffKey = String(row.staff_name).toLowerCase().trim();
+        const parsedNotes = parseLateLongFromNotes(row.notes);
+        const hasCol = row.jam_terlambat_lama !== undefined && row.jam_terlambat_lama !== null;
         monthRecords[staffKey] = {
+          dbStaffName: row.staff_name,
           manualOvertimeHours: row.jam_lembur,
+          manualLateLongHours: hasCol ? Number(row.jam_terlambat_lama) : parsedNotes.lateLongHours,
           bonus: row.bonus,
           deductions: row.potongan,
-          notes: row.notes,
+          notes: parsedNotes.cleanNotes,
           status: row.status,
           scenario: row.scenario,
           symbol: row.position_symbol,
@@ -184,29 +221,52 @@ export async function saveMonthlyAdjustment(month, staffKey, staffName, adjustme
   const allRecords = getLocalPayrollRecords();
   const recordKey = `${month}_${staffKey}`;
 
-  const current = allRecords[recordKey] || {};
-  const merged = { ...current, ...adjustments };
+  const existing =
+    allRecords[recordKey] ||
+    (staffName ? allRecords[`${month}_${String(staffName).toLowerCase().trim()}`] : null) ||
+    {};
+  const merged = { ...existing, ...adjustments };
   allRecords[recordKey] = merged;
   saveLocalPayrollRecords(allRecords);
 
   if (supabase) {
     try {
-      const payload = {
+      const targetStaffName = merged.dbStaffName || staffName || staffKey;
+      const cleanNotes = parseLateLongFromNotes(merged.notes).cleanNotes;
+      const basePayload = {
         month,
-        staff_name: staffName || staffKey,
+        staff_name: targetStaffName,
         scenario: merged.scenario || "tahap_1",
         position_symbol: merged.symbol || "A",
         jam_lembur: Number(merged.manualOvertimeHours || 0),
         bonus: Number(merged.bonus || 0),
         potongan: Number(merged.deductions || 0),
-        notes: merged.notes || null,
+        notes: cleanNotes || null,
         status: merged.status || "Draft",
         updated_at: new Date().toISOString(),
       };
 
-      await supabase
+      const { error: upsertErr } = await supabase
         .from("payroll_records")
-        .upsert(payload, { onConflict: "month,staff_name" });
+        .upsert(
+          {
+            ...basePayload,
+            jam_terlambat_lama: Number(merged.manualLateLongHours || 0),
+          },
+          { onConflict: "month,staff_name" },
+        );
+
+      if (upsertErr) {
+        await supabase
+          .from("payroll_records")
+          .upsert(
+            {
+              ...basePayload,
+              notes: formatNotesWithLateLong(cleanNotes, merged.manualLateLongHours) || null,
+            },
+            { onConflict: "month,staff_name" },
+          );
+      }
     } catch (err) {
       console.warn("Sync to Supabase payroll_records warning:", err);
     }
