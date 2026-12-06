@@ -837,7 +837,7 @@ export function PayrollPage() {
                         ) : item.isOrderlyForfeited ? (
                           <span
                             className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-900"
-                            title="Hangus karena terlambat >= 1 kali"
+                            title={item.orderlyForfeitReason || "Hangus karena terlambat >= 1 kali"}
                           >
                             Rp 0 (Hangus)
                           </span>

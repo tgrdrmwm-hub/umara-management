@@ -161,7 +161,9 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
                   <br />
                   • Status staf: {item.isOrderlyForfeited ? (
                     <span className="text-rose-700 dark:text-rose-400 font-semibold">
-                      Tercatat {item.hariTerlambat}x terlambat pada log presensi → Uang tertib tidak dapat dicairkan.
+                      {item.isForcedOrderlyForfeited && item.hariTerlambat === 0
+                        ? `${item.orderlyForfeitReason} → Uang tertib tidak dapat dicairkan.`
+                        : `Tercatat ${item.hariTerlambat}x terlambat pada log presensi → Uang tertib tidak dapat dicairkan.`}
                     </span>
                   ) : (
                     <span className="text-emerald-700 dark:text-emerald-400 font-semibold">

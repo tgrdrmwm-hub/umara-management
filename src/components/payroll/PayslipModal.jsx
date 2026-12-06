@@ -209,7 +209,7 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                           {item.isStandby24h
                             ? "Khusus 24 jam standby (tanpa uang tertib)"
                             : item.isOrderlyForfeited
-                              ? `HANGUS (Staf tercatat terlambat ${item.hariTerlambat} kali)`
+                              ? `HANGUS (${item.orderlyForfeitReason || `Staf tercatat terlambat ${item.hariTerlambat} kali`})`
                               : "Diterima Penuh (Tidak ada keterlambatan)"}
                         </span>
                       </td>

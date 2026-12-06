@@ -230,6 +230,28 @@ export function isStandby24hStaff({ staffKey = "", staffName = "", staffEmail = 
 }
 
 /**
+ * Mengecek apakah staf adalah Septi (mis. "Septi" / "Septia Rahmadani"),
+ * tanpa mencocokkan staf lain seperti "Aulia Septiana".
+ */
+export function isSeptiStaff({ staffKey = "", staffName = "", staffEmail = "" } = {}) {
+  const name = String(staffName || "").toLowerCase().trim();
+  const key = String(staffKey || "").toLowerCase().trim();
+  const email = String(staffEmail || "").toLowerCase().trim();
+  const emailPrefix = email.includes("@") ? email.split("@")[0].trim() : email;
+
+  if (name.includes("aulia")) return false;
+  const firstWord = name.split(/\s+/)[0] || "";
+  return (
+    firstWord === "septi" ||
+    firstWord.startsWith("septi") ||
+    key === "septi" ||
+    key.startsWith("septi") ||
+    emailPrefix === "septi" ||
+    emailPrefix.startsWith("septi")
+  );
+}
+
+/**
  * Format angka ke format Rupiah standar
  */
 export function formatRupiah(val) {
@@ -651,9 +673,21 @@ export function calculateStaffSalary({
   const uangTransportPotensial = WORK_DAYS_PER_MONTH * transportPerHari;
 
   // 4. Uang Tertib (Rp 260.000, hangus jika terlambat >= 1 kali; khusus Tegar Darmawan ditiadakan = 0)
+  // Ketentuan khusus: untuk Septi pada periode November 2026 (2026-11), Uang Tertib dihanguskan.
+  const isForcedOrderlyForfeited =
+    !isStandby24h &&
+    isSeptiStaff({ staffKey, staffName, staffEmail }) &&
+    targetYearMonth === "2026-11";
   const uangTertibStandar = isStandby24h ? 0 : scenario.orderlyAllowance;
-  const isOrderlyForfeited = isStandby24h ? false : hariTerlambat > 0;
+  const isOrderlyForfeited = isStandby24h
+    ? false
+    : (hariTerlambat > 0 || isForcedOrderlyForfeited);
   const uangTertib = (!isStandby24h && !isOrderlyForfeited && hariMasuk > 0) ? uangTertibStandar : 0;
+  const orderlyForfeitReason = isOrderlyForfeited
+    ? (isForcedOrderlyForfeited && hariTerlambat === 0
+        ? "Hangus sesuai ketentuan bulan November 2026"
+        : `Tercatat terlambat ${hariTerlambat} kali`)
+    : "";
 
   // 5. Uang Jabatan (khusus Tegar Darmawan ditiadakan = 0)
   const uangJabatan = isStandby24h
@@ -736,6 +770,8 @@ export function calculateStaffSalary({
     uangTertib,
     uangTertibStandar,
     isOrderlyForfeited,
+    isForcedOrderlyForfeited,
+    orderlyForfeitReason,
 
     uangJabatan,
 
