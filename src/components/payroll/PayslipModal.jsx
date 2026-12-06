@@ -114,7 +114,7 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
               <div>
                 <span className="text-slate-400 block font-medium">Simbol Jabatan</span>
                 <span className="inline-flex items-center px-2 py-0.5 rounded font-bold text-xs bg-slate-100 text-slate-800 border border-slate-300">
-                  Simbol {item.positionSymbol}
+                  {item.isStandby24h ? "-" : `Simbol ${item.positionSymbol}`}
                 </span>
               </div>
             </div>
@@ -222,11 +222,13 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                       <td className="p-2.5 font-medium text-slate-700">
                         5. Tunjangan Uang Jabatan
                         <span className="block text-[11px] text-slate-400">
-                          Simbol {item.positionSymbol} — {item.positionTitle}
+                          {item.isStandby24h
+                            ? "Khusus 24 jam standby (tanpa uang jabatan)"
+                            : `Simbol ${item.positionSymbol} — ${item.positionTitle}`}
                         </span>
                       </td>
                       <td className="p-2.5 text-right font-bold text-slate-900">
-                        {formatRupiah(item.uangJabatan)}
+                        {item.isStandby24h ? "-" : formatRupiah(item.uangJabatan)}
                       </td>
                     </tr>
 

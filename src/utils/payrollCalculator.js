@@ -154,7 +154,7 @@ export const DEFAULT_STAFF_ASSIGNMENTS = {
     key: "tegar",
     name: "Tegar",
     jobTitle: "Developer IT",
-    symbol: "D", // 800.000
+    symbol: "-", // Tanpa uang jabatan
     scenario: "tahap_1",
   },
   mario: {
@@ -593,7 +593,8 @@ export function calculateStaffSalary({
   const autoDetect = determineScenarioFromJoinDate(joinDate, targetYearMonth);
   const resolvedScenarioId = scenarioId || autoDetect.scenarioId || "tahap_1";
   const scenario = PAYROLL_SCENARIOS[resolvedScenarioId] || PAYROLL_SCENARIOS.tahap_1;
-  const position = POSITION_SYMBOLS[positionSymbol] || POSITION_SYMBOLS["-"];
+  const resolvedPositionSymbol = isStandby24h ? "-" : positionSymbol;
+  const position = POSITION_SYMBOLS[resolvedPositionSymbol] || POSITION_SYMBOLS["-"];
 
   // Hitung hari masuk dan status kehadiran dari presensi
   let hariTepatWaktu = 0;
@@ -654,10 +655,12 @@ export function calculateStaffSalary({
   const isOrderlyForfeited = isStandby24h ? false : hariTerlambat > 0;
   const uangTertib = (!isOrderlyForfeited && hariMasuk > 0) ? uangTertibStandar : 0;
 
-  // 5. Uang Jabatan
-  const uangJabatan = customPositionAmount !== null && customPositionAmount !== undefined
-    ? Number(customPositionAmount)
-    : position.amount;
+  // 5. Uang Jabatan (khusus Tegar Darmawan ditiadakan = 0)
+  const uangJabatan = isStandby24h
+    ? 0
+    : customPositionAmount !== null && customPositionAmount !== undefined
+      ? Number(customPositionAmount)
+      : position.amount;
 
   // 6. Uang Lembur
   // Formula Depnaker: 1/173 x (Gaji Pokok + Tunjangan Tetap)
@@ -704,8 +707,8 @@ export function calculateStaffSalary({
     scenarioId: scenario.id,
     scenarioName: scenario.name,
     positionSymbol: position.symbol,
-    positionTitle: position.title,
-    positionAmount: position.amount,
+    positionTitle: isStandby24h ? "Tanpa Uang Jabatan" : position.title,
+    positionAmount: isStandby24h ? 0 : position.amount,
 
     // Rekap Kehadiran
     hariMasuk,

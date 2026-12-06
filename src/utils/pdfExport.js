@@ -64,7 +64,7 @@ export function buildPayrollPdfHtml({
           </td>
           <td>
             <div class="scen">${escapeHtml(item.scenarioName)}</div>
-            <div class="sub">Simbol ${escapeHtml(item.positionSymbol)}</div>
+            <div class="sub">${item.isStandby24h ? "Tanpa Uang Jabatan" : `Simbol ${escapeHtml(item.positionSymbol)}`}</div>
           </td>
           <td class="center mono">
             <span class="h">${item.hariMasuk}H</span> / <span class="${item.hariTerlambat > 0 ? "t" : "muted"}">${item.hariTerlambat}T</span> / <span class="${item.hariIzin > 0 ? "iz" : "muted"}">${item.hariIzin}I</span>
@@ -73,7 +73,7 @@ export function buildPayrollPdfHtml({
           <td class="num">${escapeHtml(formatRupiah(item.uangMakan))}</td>
           <td class="num">${escapeHtml(formatRupiah(item.uangTransport))}</td>
           <td class="num">${item.uangTertib > 0 ? escapeHtml(formatRupiah(item.uangTertib)) : `<span class="muted">Rp 0</span>`}</td>
-          <td class="num">${escapeHtml(formatRupiah(item.uangJabatan))}</td>
+          <td class="num">${item.isStandby24h ? `<span class="muted">-</span>` : escapeHtml(formatRupiah(item.uangJabatan))}</td>
           <td class="num">
             ${item.isStandby24h
               ? `<div class="muted">-</div><div class="sub">24j standby</div>`
@@ -330,7 +330,7 @@ export function buildPayrollPdfHtml({
     <div>
       Keterangan Presensi: <strong>H</strong> = Total Hari Masuk, <strong>T</strong> = Terlambat, <strong>I</strong> = Izin. Potongan Terlambat Lama = <strong>Rp 10.000 / jam</strong>.
       <br />
-      <span style="color:#64748b">Khusus Tegar Darmawan (24 jam standby): gaji pokok tetap Rp 1.000.000 (non-harian), bebas potongan keterlambatan datang (hanya potong tunjangan makan &amp; transport), uang lembur (-).</span>
+      <span style="color:#64748b">Khusus Tegar Darmawan (24 jam standby): gaji pokok tetap Rp 1.000.000 (non-harian), tanpa uang jabatan (-), bebas potongan keterlambatan datang (hanya potong tunjangan makan &amp; transport), uang lembur (-).</span>
     </div>
     <div class="sign-box">
       <div>Disetujui Oleh,</div>

@@ -42,7 +42,9 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
                 Skenario & Jabatan
               </span>
               <span className="font-bold text-sm text-slate-100">
-                {item.scenarioName} (Simbol {item.positionSymbol}: {item.positionTitle})
+                {item.isStandby24h
+                  ? `${item.scenarioName} (24 Jam Standby — Tanpa Uang Jabatan)`
+                  : `${item.scenarioName} (Simbol ${item.positionSymbol}: ${item.positionTitle})`}
               </span>
             </div>
             <div className="text-right">
@@ -167,22 +169,30 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
             {/* 5. Uang Jabatan */}
             <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 dark:border-white/10 dark:bg-slate-800/40">
               <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
-                <span>5. Uang Jabatan (Simbol {item.positionSymbol})</span>
+                <span>
+                  5. Uang Jabatan {item.isStandby24h ? "" : `(Simbol ${item.positionSymbol})`}
+                </span>
                 <span className="font-bold text-slate-900 dark:text-white">
-                  {formatRupiah(item.uangJabatan)}
+                  {item.isStandby24h ? "-" : formatRupiah(item.uangJabatan)}
                 </span>
               </div>
-              <p className="mt-1 text-slate-600 dark:text-slate-400">
-                • Dipilih langsung oleh Bu Uma menggunakan kode simbol jabatan:
-                <br />
-                - Simbol A (Staff Admin / Administrative Assistant): Rp 250.000
-                <br />
-                - Simbol B (Tax Assistant / Tax Junior): Rp 400.000
-                <br />
-                - Simbol C (Tax Associate / Junior Consultant / HRD): Rp 550.000
-                <br />
-                - Simbol D (Tax Senior / Senior Consultant): Rp 800.000
-              </p>
+              {item.isStandby24h ? (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • <strong className="text-indigo-700 dark:text-indigo-400">Ketentuan Khusus 24 Jam Standby:</strong> Uang jabatan ditiadakan (Rp 0 / <code className="font-mono">-</code>).
+                </p>
+              ) : (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • Dipilih langsung oleh Bu Uma menggunakan kode simbol jabatan:
+                  <br />
+                  - Simbol A (Staff Admin / Administrative Assistant): Rp 250.000
+                  <br />
+                  - Simbol B (Tax Assistant / Tax Junior): Rp 400.000
+                  <br />
+                  - Simbol C (Tax Associate / Junior Consultant / HRD): Rp 550.000
+                  <br />
+                  - Simbol D (Tax Senior / Senior Consultant): Rp 800.000
+                </p>
+              )}
             </div>
 
             {/* 6. Uang Lembur */}

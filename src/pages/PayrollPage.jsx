@@ -711,28 +711,41 @@ export function PayrollPage() {
 
                       {/* Simbol Jabatan (Bu Uma tinggal milih simbol) */}
                       <td className="py-3.5 px-3">
-                        <div className="flex items-center gap-1.5">
-                          <select
-                            value={item.positionSymbol}
-                            disabled={!canEditPayroll}
-                            onChange={(e) => handleSymbolChange(item.staffKey, e.target.value)}
-                            className={`text-xs font-black py-1 px-2 rounded-lg border border-slate-200 bg-white text-slate-900 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100 outline-none ${
-                              canEditPayroll
-                                ? "cursor-pointer hover:border-slate-400 focus:border-blue-500"
-                                : "cursor-not-allowed opacity-80 bg-slate-50 dark:bg-slate-800/50"
-                            }`}
-                            title={!canEditPayroll ? "Hanya Owner dan Developer yang dapat mengubah simbol jabatan" : undefined}
-                          >
-                            <option value="A">Simbol A (250rb)</option>
-                            <option value="B">Simbol B (400rb)</option>
-                            <option value="C">Simbol C (550rb)</option>
-                            <option value="D">Simbol D (800rb)</option>
-                            <option value="-">Tanpa Jabatan (0)</option>
-                          </select>
-                        </div>
-                        <span className="text-[10px] text-slate-400 block mt-0.5 font-medium">
-                          +{formatRupiah(item.uangJabatan)}
-                        </span>
+                        {item.isStandby24h ? (
+                          <div title="Khusus Tegar Darmawan: tanpa uang jabatan">
+                            <span className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-white/10">
+                              -
+                            </span>
+                            <span className="text-[10px] text-slate-400 block mt-0.5 font-medium">
+                              Tanpa uang jabatan
+                            </span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-center gap-1.5">
+                              <select
+                                value={item.positionSymbol}
+                                disabled={!canEditPayroll}
+                                onChange={(e) => handleSymbolChange(item.staffKey, e.target.value)}
+                                className={`text-xs font-black py-1 px-2 rounded-lg border border-slate-200 bg-white text-slate-900 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100 outline-none ${
+                                  canEditPayroll
+                                    ? "cursor-pointer hover:border-slate-400 focus:border-blue-500"
+                                    : "cursor-not-allowed opacity-80 bg-slate-50 dark:bg-slate-800/50"
+                                }`}
+                                title={!canEditPayroll ? "Hanya Owner dan Developer yang dapat mengubah simbol jabatan" : undefined}
+                              >
+                                <option value="A">Simbol A (250rb)</option>
+                                <option value="B">Simbol B (400rb)</option>
+                                <option value="C">Simbol C (550rb)</option>
+                                <option value="D">Simbol D (800rb)</option>
+                                <option value="-">Tanpa Jabatan (0)</option>
+                              </select>
+                            </div>
+                            <span className="text-[10px] text-slate-400 block mt-0.5 font-medium">
+                              +{formatRupiah(item.uangJabatan)}
+                            </span>
+                          </>
+                        )}
                       </td>
 
                       {/* Presensi Bulan Ini */}
@@ -1065,6 +1078,8 @@ export function PayrollPage() {
                 </h4>
                 <p>
                   • Gaji Pokok ditetapkan tetap sebesar <strong>Rp 1.000.000</strong> per bulan tanpa hitungan prorata harian.
+                  <br />
+                  • Tanpa Uang Jabatan (Rp 0 / ditampilkan <strong>-</strong>).
                   <br />
                   • Tidak ada potongan keterlambatan datang (Uang Tertib tetap utuh &amp; Potongan Terlambat Lama Rp 0).
                   <br />
