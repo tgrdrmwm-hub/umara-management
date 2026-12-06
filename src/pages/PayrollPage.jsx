@@ -245,7 +245,7 @@ export function PayrollPage() {
     const totalGaji = payrollCalculations.reduce((sum, i) => sum + i.totalGaji, 0);
     const totalStaff = payrollCalculations.length;
     const totalLemburJam = payrollCalculations.reduce((sum, i) => sum + i.jamLembur, 0);
-    const staffTertib = payrollCalculations.filter((i) => !i.isOrderlyForfeited && i.hariMasuk > 0).length;
+    const staffTertib = payrollCalculations.filter((i) => i.uangTertib > 0).length;
     const persenTertib = totalStaff > 0 ? Math.round((staffTertib / totalStaff) * 100) : 0;
 
     return {
@@ -827,7 +827,14 @@ export function PayrollPage() {
 
                       {/* Uang Tertib */}
                       <td className="py-3.5 px-3 text-center">
-                        {item.isOrderlyForfeited ? (
+                        {item.isStandby24h ? (
+                          <span
+                            className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-white/10"
+                            title="Khusus Tegar Darmawan: tanpa uang tertib"
+                          >
+                            -
+                          </span>
+                        ) : item.isOrderlyForfeited ? (
                           <span
                             className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-900"
                             title="Hangus karena terlambat >= 1 kali"
@@ -835,23 +842,12 @@ export function PayrollPage() {
                             Rp 0 (Hangus)
                           </span>
                         ) : item.uangTertib > 0 ? (
-                          <div>
-                            <span
-                              className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
-                              title={
-                                item.isStandby24h
-                                  ? "Standby 24 jam: bebas potongan keterlambatan datang"
-                                  : "Tertib tanpa keterlambatan"
-                              }
-                            >
-                              Rp 260.000
-                            </span>
-                            {item.isStandby24h && item.hariTerlambat > 0 && (
-                              <div className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-0.5">
-                                Bebas pot. telat
-                              </div>
-                            )}
-                          </div>
+                          <span
+                            className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
+                            title="Tertib tanpa keterlambatan"
+                          >
+                            Rp 260.000
+                          </span>
                         ) : (
                           <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-white/10">
                             Rp 0
@@ -1079,9 +1075,9 @@ export function PayrollPage() {
                 <p>
                   • Gaji Pokok ditetapkan tetap sebesar <strong>Rp 1.000.000</strong> per bulan tanpa hitungan prorata harian.
                   <br />
-                  • Tanpa Uang Jabatan (Rp 0 / ditampilkan <strong>-</strong>).
+                  • Tanpa Uang Jabatan &amp; tanpa Uang Tertib (Rp 0 / ditampilkan <strong>-</strong>).
                   <br />
-                  • Tidak ada potongan keterlambatan datang (Uang Tertib tetap utuh &amp; Potongan Terlambat Lama Rp 0).
+                  • Tidak ada potongan keterlambatan datang (Potongan Terlambat Lama Rp 0).
                   <br />
                   • Saat terlambat, <strong>hanya berlaku potongan tunjangan makan &amp; transport</strong> sesuai skenario.
                   <br />

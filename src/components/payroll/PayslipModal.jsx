@@ -206,15 +206,15 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                       <td className="p-2.5 font-medium text-slate-700">
                         4. Tunjangan Uang Tertib
                         <span className="block text-[11px] text-slate-400">
-                          {item.isOrderlyForfeited
-                            ? `HANGUS (Staf tercatat terlambat ${item.hariTerlambat} kali)`
-                            : item.isStandby24h
-                              ? "Diterima Penuh (Pekerjaan 24 jam standby — bebas potongan keterlambatan)"
+                          {item.isStandby24h
+                            ? "Khusus 24 jam standby (tanpa uang tertib)"
+                            : item.isOrderlyForfeited
+                              ? `HANGUS (Staf tercatat terlambat ${item.hariTerlambat} kali)`
                               : "Diterima Penuh (Tidak ada keterlambatan)"}
                         </span>
                       </td>
                       <td className={`p-2.5 text-right font-bold ${item.isOrderlyForfeited ? "text-rose-600" : "text-slate-900"}`}>
-                        {formatRupiah(item.uangTertib)}
+                        {item.isStandby24h ? "-" : formatRupiah(item.uangTertib)}
                       </td>
                     </tr>
 

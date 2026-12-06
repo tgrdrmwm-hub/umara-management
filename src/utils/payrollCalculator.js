@@ -650,10 +650,10 @@ export function calculateStaffSalary({
   const uangTransportDipotong = hariTerlambat * (transportPerHari * 0.5);
   const uangTransportPotensial = WORK_DAYS_PER_MONTH * transportPerHari;
 
-  // 4. Uang Tertib (Rp 260.000, hangus jika terlambat >= 1 kali — dikecualikan untuk staf 24 jam standby)
-  const uangTertibStandar = scenario.orderlyAllowance;
+  // 4. Uang Tertib (Rp 260.000, hangus jika terlambat >= 1 kali; khusus Tegar Darmawan ditiadakan = 0)
+  const uangTertibStandar = isStandby24h ? 0 : scenario.orderlyAllowance;
   const isOrderlyForfeited = isStandby24h ? false : hariTerlambat > 0;
-  const uangTertib = (!isOrderlyForfeited && hariMasuk > 0) ? uangTertibStandar : 0;
+  const uangTertib = (!isStandby24h && !isOrderlyForfeited && hariMasuk > 0) ? uangTertibStandar : 0;
 
   // 5. Uang Jabatan (khusus Tegar Darmawan ditiadakan = 0)
   const uangJabatan = isStandby24h

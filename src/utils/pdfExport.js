@@ -72,7 +72,7 @@ export function buildPayrollPdfHtml({
           <td class="num">${escapeHtml(formatRupiah(item.gajiPokok))}</td>
           <td class="num">${escapeHtml(formatRupiah(item.uangMakan))}</td>
           <td class="num">${escapeHtml(formatRupiah(item.uangTransport))}</td>
-          <td class="num">${item.uangTertib > 0 ? escapeHtml(formatRupiah(item.uangTertib)) : `<span class="muted">Rp 0</span>`}</td>
+          <td class="num">${item.isStandby24h ? `<span class="muted">-</span>` : item.uangTertib > 0 ? escapeHtml(formatRupiah(item.uangTertib)) : `<span class="muted">Rp 0</span>`}</td>
           <td class="num">${item.isStandby24h ? `<span class="muted">-</span>` : escapeHtml(formatRupiah(item.uangJabatan))}</td>
           <td class="num">
             ${item.isStandby24h
@@ -330,7 +330,7 @@ export function buildPayrollPdfHtml({
     <div>
       Keterangan Presensi: <strong>H</strong> = Total Hari Masuk, <strong>T</strong> = Terlambat, <strong>I</strong> = Izin. Potongan Terlambat Lama = <strong>Rp 10.000 / jam</strong>.
       <br />
-      <span style="color:#64748b">Khusus Tegar Darmawan (24 jam standby): gaji pokok tetap Rp 1.000.000 (non-harian), tanpa uang jabatan (-), bebas potongan keterlambatan datang (hanya potong tunjangan makan &amp; transport), uang lembur (-).</span>
+      <span style="color:#64748b">Khusus Tegar Darmawan (24 jam standby): gaji pokok tetap Rp 1.000.000 (non-harian), tanpa uang jabatan &amp; uang tertib (-), bebas potongan keterlambatan datang (hanya potong tunjangan makan &amp; transport), uang lembur (-).</span>
     </div>
     <div class="sign-box">
       <div>Disetujui Oleh,</div>

@@ -127,11 +127,15 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
             </div>
 
             {/* 4. Uang Tertib */}
-            <div className={`p-3.5 rounded-xl border ${item.isOrderlyForfeited ? "border-rose-200 bg-rose-50/50 dark:border-rose-900/40 dark:bg-rose-950/20" : "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20"}`}>
+            <div className={`p-3.5 rounded-xl border ${item.isStandby24h ? "border-slate-200 bg-slate-50/70 dark:border-white/10 dark:bg-slate-800/40" : item.isOrderlyForfeited ? "border-rose-200 bg-rose-50/50 dark:border-rose-900/40 dark:bg-rose-950/20" : "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20"}`}>
               <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200">
                 <span className="flex items-center gap-1.5">
                   4. Uang Tertib (Disiplin Waktu)
-                  {item.isOrderlyForfeited ? (
+                  {item.isStandby24h ? (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+                      DITIADAKAN
+                    </span>
+                  ) : item.isOrderlyForfeited ? (
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300">
                       HANGUS
                     </span>
@@ -141,29 +145,31 @@ export function AuditFormulaModal({ isOpen, onClose, payrollItem, monthStr }) {
                     </span>
                   )}
                 </span>
-                <span className={`font-bold ${item.isOrderlyForfeited ? "text-rose-600 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"}`}>
-                  {formatRupiah(item.uangTertib)}
+                <span className={`font-bold ${item.isStandby24h ? "text-slate-900 dark:text-white" : item.isOrderlyForfeited ? "text-rose-600 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                  {item.isStandby24h ? "-" : formatRupiah(item.uangTertib)}
                 </span>
               </div>
-              <p className="mt-1 text-slate-600 dark:text-slate-400">
-                • Besaran standar: <strong className="text-slate-800 dark:text-slate-200">Rp 260.000 / bulan</strong>.
-                <br />
-                • <span className="font-semibold text-slate-700 dark:text-slate-300">Aturan Mutlak:</span> Jika terlambat <strong>1 kali saja</strong> dalam periode bulan ini, uang tertib <strong>HANGUS menjadi Rp 0</strong>.
-                <br />
-                • Status staf: {item.isOrderlyForfeited ? (
-                  <span className="text-rose-700 dark:text-rose-400 font-semibold">
-                    Tercatat {item.hariTerlambat}x terlambat pada log presensi → Uang tertib tidak dapat dicairkan.
-                  </span>
-                ) : item.isStandby24h ? (
-                  <span className="text-indigo-700 dark:text-indigo-400 font-semibold">
-                    Pekerjaan 24 jam standby → Bebas potongan keterlambatan datang (hanya potongan tunjangan makan &amp; transport). Uang tertib diterima penuh {formatRupiah(item.uangTertib)}.
-                  </span>
-                ) : (
-                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                    Tertib sempurna 0x terlambat → Berhak menerima penuh Rp 260.000.
-                  </span>
-                )}
-              </p>
+              {item.isStandby24h ? (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • <strong className="text-indigo-700 dark:text-indigo-400">Ketentuan Khusus 24 Jam Standby:</strong> Uang tertib ditiadakan (Rp 0 / <code className="font-mono">-</code>) khusus untuk Tegar Darmawan.
+                </p>
+              ) : (
+                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                  • Besaran standar: <strong className="text-slate-800 dark:text-slate-200">Rp 260.000 / bulan</strong>.
+                  <br />
+                  • <span className="font-semibold text-slate-700 dark:text-slate-300">Aturan Mutlak:</span> Jika terlambat <strong>1 kali saja</strong> dalam periode bulan ini, uang tertib <strong>HANGUS menjadi Rp 0</strong>.
+                  <br />
+                  • Status staf: {item.isOrderlyForfeited ? (
+                    <span className="text-rose-700 dark:text-rose-400 font-semibold">
+                      Tercatat {item.hariTerlambat}x terlambat pada log presensi → Uang tertib tidak dapat dicairkan.
+                    </span>
+                  ) : (
+                    <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                      Tertib sempurna 0x terlambat → Berhak menerima penuh Rp 260.000.
+                    </span>
+                  )}
+                </p>
+              )}
             </div>
 
             {/* 5. Uang Jabatan */}
