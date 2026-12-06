@@ -68,8 +68,8 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                   className="h-10 w-auto object-contain"
                 />
                 <div>
-                  <h1 className="text-lg font-bold tracking-tight text-slate-950 uppercase">
-                    UMARA TAX CONSULTANT
+                  <h1 className="text-lg font-bold tracking-tight text-slate-950">
+                    Umara Tax Consulting
                   </h1>
                   <p className="text-xs text-slate-500 font-medium">
                     Jasa Konsultasi Perpajakan, Akuntansi & Perizinan Usaha
@@ -338,7 +338,7 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                 <p className="text-slate-500">
                   Surakarta, {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                   <br />
-                  <span className="font-semibold text-slate-700">UMARA TAX CONSULTANT</span>
+                  <span className="font-semibold text-slate-700">Tax Consultant</span>
                 </p>
                 <div className="mt-2">
                   <img
