@@ -338,7 +338,7 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                 <p className="text-slate-500">
                   Surakarta, {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                   <br />
-                  <span className="font-semibold text-slate-700">Tax Consultant</span>
+                  <span className="font-semibold text-slate-700">Umara Tax Consulting</span>
                 </p>
                 <div className="mt-2">
                   <img
@@ -349,7 +349,7 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                   <p className="font-bold text-slate-900 border-b border-slate-400 inline-block px-8 pb-1">
                     Umatun Markhumah
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Direktur / Owner</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Tax Consultant</p>
                 </div>
               </div>
             </div>
