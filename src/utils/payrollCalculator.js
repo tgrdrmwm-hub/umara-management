@@ -28,7 +28,7 @@ export function formatNotesWithLateLong(cleanNotes = "", lateLongHours = null) {
 // Aturan tarif tunjangan per hari:
 // - >= Rp 2.000.000 (Tahap 1 2.5jt, 2.25jt, 2jt): Makan Rp 25.000/hr, Transport Rp 15.000/hr
 // - Rp 1.500.000 - Rp 1.750.000 (1.75jt, Tahap 2 1.5jt): Makan Rp 20.000/hr, Transport Rp 10.000/hr
-// - <= Rp 1.250.000 (1.25jt, Training 1.0jt): Makan Rp 15.000/hr, Transport Rp 7.500/hr
+// - <= Rp 1.250.000 (1.25jt, Training 1.0jt, 700rb): Makan Rp 15.000/hr, Transport Rp 7.500/hr
 export const PAYROLL_SCENARIOS = {
   tahap_1: {
     id: "tahap_1",
@@ -109,6 +109,18 @@ export const PAYROLL_SCENARIOS = {
     filterLabel: "Training (1.0jt)",
     baseSalary: 1000000,
     dailyRate: 38462, // Rp 1.000.000 / 26 = 38.461,5 => 38.462
+    mealRate: 15000, // x 26 = 390.000 (hangus jika terlambat per hari)
+    transportRate: 7500, // x 26 = 195.000 (potong 50% jika terlambat = 3.750)
+    orderlyAllowance: 260000, // uang tertib (hangus jika telat >= 1x)
+    color: "amber",
+  },
+  tahap_700: {
+    id: "tahap_700",
+    name: "Tahap 700rb",
+    optionLabel: "Tahap 700rb",
+    filterLabel: "700rb",
+    baseSalary: 700000,
+    dailyRate: 26923, // Rp 700.000 / 26 = 26.923,1 => 26.923
     mealRate: 15000, // x 26 = 390.000 (hangus jika terlambat per hari)
     transportRate: 7500, // x 26 = 195.000 (potong 50% jika terlambat = 3.750)
     orderlyAllowance: 260000, // uang tertib (hangus jika telat >= 1x)

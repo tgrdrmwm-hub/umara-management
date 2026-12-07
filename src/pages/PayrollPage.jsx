@@ -1178,10 +1178,10 @@ export function PayrollPage() {
 
               <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900">
                 <h4 className="font-bold text-amber-900 dark:text-amber-300 mb-1">
-                  3. Skenario Training (1.0jt) + Opsi 1.25jt
+                  3. Skenario Training (1.0jt) + Opsi 1.25jt &amp; 700rb
                 </h4>
                 <p>
-                  • Gaji Pokok: <strong>Rp 1.250.000</strong> (Rp 48.077/hr) atau <strong>Rp 1.000.000</strong> (Rp 38.462/hr).
+                  • Gaji Pokok: <strong>Rp 1.250.000</strong> (Rp 48.077/hr), <strong>Rp 1.000.000</strong> (Rp 38.462/hr), atau <strong>Rp 700.000</strong> (Rp 26.923/hr).
                   <br />
                   • Uang Makan: Rp 15.000 x 26 hari (jika terlambat: uang makan hangus per hari).
                   <br />
@@ -1205,7 +1205,7 @@ export function PayrollPage() {
                   • <strong>Masa Kerja &ge; 6 Bulan:</strong> Otomatis masuk <strong>Skenario Tahap Pertama</strong> (Gaji Pokok Rp 2.500.000).
                   <br />
                   <span className="italic text-slate-500">
-                    *Catatan: Bu Uma tetap memiliki hak penuh untuk memilih atau mengubah skenario secara manual di tabel kapan saja (termasuk opsi 2.25jt, 2jt, 1.75jt, dan 1.25jt).
+                    *Catatan: Bu Uma tetap memiliki hak penuh untuk memilih atau mengubah skenario secara manual di tabel kapan saja (termasuk opsi 2.25jt, 2jt, 1.75jt, 1.25jt, dan 700rb).
                   </span>
                 </p>
               </div>
