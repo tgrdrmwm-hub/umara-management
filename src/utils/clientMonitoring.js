@@ -163,7 +163,7 @@ function containsWholeClientName(haystack, target) {
   return pattern.test(haystack);
 }
 
-function matchesTaskClient(taskClientText, clientName) {
+export function matchesTaskClient(taskClientText, clientName) {
   const target = normalizeText(clientName);
   const rec = normalizeText(taskClientText);
   if (!target || !rec) return false;

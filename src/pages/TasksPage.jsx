@@ -11,12 +11,14 @@ import {
   Users,
   Check,
   Lock,
+  RotateCcw,
 } from "lucide-react";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
+import { ConfirmModal } from "../components/ui/ConfirmModal";
 import { taxServiceDefinitions } from "../constants/taxServices";
 import { Card } from "../components/ui/Card";
 import { Input } from "../components/ui/Input";
@@ -161,6 +163,8 @@ export function TasksPage() {
   const [approvedStartPics, setApprovedStartPics] = useState([]);
   const [approvedCompletePics, setApprovedCompletePics] = useState([]);
   const [mobileActiveCol, setMobileActiveCol] = useState("all");
+  const [returningTask, setReturningTask] = useState(null);
+  const [isReturningTask, setIsReturningTask] = useState(false);
 
   const tasks = data?.tasks ?? [];
   const activityLogs = data?.activityLogs ?? [];
@@ -450,6 +454,23 @@ export function TasksPage() {
       toast.error("Gagal: " + (err?.message || "Unknown error"));
     } finally {
       setIsUploading(false);
+    }
+  }
+
+  async function confirmReturnToClient() {
+    if (!returningTask || isReturningTask) return;
+    try {
+      setIsReturningTask(true);
+      await deleteTask(returningTask.id, returningTask.title, "return_to_client");
+      await refresh(
+        `Task "${returningTask.title}" dikembalikan ke Data Client (status belum dikerjakan).`,
+      );
+      setReturningTask(null);
+    } catch (err) {
+      console.error(err);
+      toast.error("Gagal mengembalikan task: " + (err?.message || "Unknown error"));
+    } finally {
+      setIsReturningTask(false);
     }
   }
 
@@ -1420,13 +1441,27 @@ export function TasksPage() {
                           })()}
                         </Button>
                       )}
+                      {col.key !== "done" &&
+                        task.client &&
+                        (isAdmin || !task.pic || isPicSelected(task.pic, user?.name)) && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20"
+                            title="Kembalikan task yang belum dikerjakan ini ke Data Client"
+                            onClick={() => setReturningTask(task)}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 mr-1 shrink-0" />
+                            <span>Kembalikan</span>
+                          </Button>
+                        )}
                       {isAdmin && (
                         <Button
                           size="sm"
                           variant="ghost"
                           className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/10"
                           onClick={() =>
-                            void deleteTask(task.id).then(() =>
+                            void deleteTask(task.id, task.title).then(() =>
                               refresh("Task dihapus"),
                             )
                           }
@@ -1442,6 +1477,24 @@ export function TasksPage() {
           );
         })}
       </div>
+
+      {/* Confirm Return to Client Modal */}
+      <ConfirmModal
+        isOpen={Boolean(returningTask)}
+        onClose={() => !isReturningTask && setReturningTask(null)}
+        onConfirm={confirmReturnToClient}
+        title="Kembalikan ke Data Client"
+        message={
+          returningTask
+            ? `Task "${returningTask.title}" (Klien: ${returningTask.client}) belum selesai dikerjakan. Apakah Anda yakin ingin menariknya dari Task Board dan mengembalikannya ke Data Client (status Belum Ditugaskan)?`
+            : ""
+        }
+        confirmText="Ya, Kembalikan ke Client"
+        cancelText="Batal"
+        variant="warning"
+        icon="info"
+        isLoading={isReturningTask}
+      />
     </div>
   );
 }

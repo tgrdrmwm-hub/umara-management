@@ -485,12 +485,19 @@ export async function uploadInvoice(file, taskId) {
   return data.publicUrl;
 }
 
-export async function deleteTask(id, taskTitle = "Task") {
+export async function deleteTask(id, taskTitle = "Task", reason = null) {
   if (!supabase) return;
   const { error } = await supabase.from("tasks").delete().eq("id", id);
   if (error) throw error;
 
-  await logActivity("Menghapus Task", `Task ID: ${id}`);
+  if (reason === "return_to_client") {
+    await logActivity(
+      "Mengembalikan Task ke Data Client",
+      `Task "${taskTitle}" belum dikerjakan dan dikembalikan ke Data Client`,
+    );
+  } else {
+    await logActivity("Menghapus Task", `Task: ${taskTitle} (${id})`);
+  }
 }
 
 export async function createInternTask(values) {

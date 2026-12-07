@@ -33,6 +33,11 @@ import {
 } from "../services/database";
 import { useAuth } from "../hooks/useAuth";
 import { taxServiceDefinitions, taxServices } from "../constants/taxServices";
+import {
+  isTaskDone,
+  isTaskInProgress,
+  matchesTaskClient,
+} from "../utils/clientMonitoring";
 
 const emptyClient = {
   name: "",
@@ -213,6 +218,7 @@ export function ClientsPage() {
 
   const [search, setSearch] = useState("");
   const [contractFilter, setContractFilter] = useState("all"); // "all" | "Bulanan" | "Tahunan"
+  const [taskStatusFilter, setTaskStatusFilter] = useState("all"); // "all" | "idle" | "active" | "done"
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyClient);
   const [showForm, setShowForm] = useState(false);
@@ -319,6 +325,37 @@ export function ClientsPage() {
   };
 
   const rawClients = useMemo(() => data?.clients ?? [], [data?.clients]);
+  const rawTasks = useMemo(() => data?.tasks ?? [], [data?.tasks]);
+
+  // Mapping status penugasan klien di Task Board (tanpa menduplikasi matcher)
+  const clientTaskStatusMap = useMemo(() => {
+    const map = new Map();
+    for (const c of rawClients) {
+      const matched = rawTasks.filter((t) => matchesTaskClient(t.client, c.name));
+      if (matched.length === 0) {
+        map.set(c.id, { key: "idle", label: "Belum Ditugaskan", count: 0 });
+      } else if (matched.some(isTaskInProgress)) {
+        map.set(c.id, {
+          key: "progress",
+          label: `Task Board: Dikerjakan (${matched.length})`,
+          count: matched.length,
+        });
+      } else if (matched.some((t) => !isTaskDone(t))) {
+        map.set(c.id, {
+          key: "todo",
+          label: `Task Board: To Do (${matched.length})`,
+          count: matched.length,
+        });
+      } else {
+        map.set(c.id, {
+          key: "done",
+          label: `Task Board: Selesai (${matched.length})`,
+          count: matched.length,
+        });
+      }
+    }
+    return map;
+  }, [rawClients, rawTasks]);
 
   // Counts for filter tabs
   const counts = useMemo(() => {
@@ -346,6 +383,20 @@ export function ClientsPage() {
         if (!(c.kontrak || "").toLowerCase().includes("tahun")) return false;
       }
 
+      // Task Board status filter
+      if (taskStatusFilter !== "all") {
+        const statusKey = clientTaskStatusMap.get(c.id)?.key || "idle";
+        if (taskStatusFilter === "idle" && statusKey !== "idle") return false;
+        if (
+          taskStatusFilter === "active" &&
+          statusKey !== "todo" &&
+          statusKey !== "progress"
+        ) {
+          return false;
+        }
+        if (taskStatusFilter === "done" && statusKey !== "done") return false;
+      }
+
       // Search query
       if (!search.trim()) return true;
       const s = search.toLowerCase();
@@ -354,7 +405,7 @@ export function ClientsPage() {
         .toLowerCase()
         .includes(s);
     });
-  }, [rawClients, contractFilter, search]);
+  }, [rawClients, contractFilter, taskStatusFilter, clientTaskStatusMap, search]);
 
   // Paginated clients
   const paginatedClients = useMemo(() => {
@@ -760,8 +811,23 @@ export function ClientsPage() {
           </button>
         </div>
 
-        {/* Search */}
-        <div className="flex items-center gap-2">
+        {/* Search & Task Status Filter */}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={taskStatusFilter}
+            onChange={(e) => {
+              setTaskStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            aria-label="Filter status Task Board"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs sm:text-sm text-slate-700 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="all">Semua Status Task</option>
+            <option value="idle">Belum Ditugaskan</option>
+            <option value="active">Di Task Board (Aktif)</option>
+            <option value="done">Selesai di Task Board</option>
+          </select>
+
           <div className="relative w-full sm:w-64 md:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
@@ -1182,7 +1248,7 @@ export function ClientsPage() {
 
                       {/* Nama Wajib Pajak */}
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className="font-semibold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
                             onClick={() => {
@@ -1201,6 +1267,27 @@ export function ClientsPage() {
                               OP
                             </span>
                           )}
+                          {(() => {
+                            const taskInfo = clientTaskStatusMap.get(client.id) || {
+                              key: "idle",
+                              label: "Belum Ditugaskan",
+                            };
+                            const badgeToneClass =
+                              taskInfo.key === "progress"
+                                ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/50"
+                                : taskInfo.key === "todo"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50"
+                                  : taskInfo.key === "done"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50"
+                                    : "bg-slate-100/80 text-slate-500 border-slate-200/70 dark:bg-slate-800/80 dark:text-slate-400 dark:border-white/10";
+                            return (
+                              <span
+                                className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${badgeToneClass}`}
+                              >
+                                {taskInfo.label}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </td>
 
