@@ -21,6 +21,7 @@ import {
   FileText,
   ExternalLink,
   CheckSquare,
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../components/ui/Button";
@@ -76,6 +77,9 @@ export function ClientCasesPage() {
   const {
     cases,
     isLoading,
+    isError,
+    error,
+    refetch,
     createCase,
     updateCase,
     deleteCase,
@@ -357,8 +361,8 @@ export function ClientCasesPage() {
     try {
       await updateCase({ id: item.id, updates });
       toast.success(`${key.toUpperCase()} diperbarui untuk ${item.nomor_surat}`);
-    } catch {
-      toast.error(`Gagal mengubah ${key.toUpperCase()}`);
+    } catch (err) {
+      toast.error(`Gagal mengubah ${key.toUpperCase()}: ${err?.message || "Terjadi kesalahan"}`);
     }
   }
 
@@ -590,8 +594,8 @@ export function ClientCasesPage() {
       await deleteCase(caseToDelete.id);
       toast.success(`Kasus ${caseToDelete.nomor_surat} berhasil dihapus.`);
       setCaseToDelete(null);
-    } catch {
-      toast.error("Gagal menghapus data kasus.");
+    } catch (err) {
+      toast.error(`Gagal menghapus data kasus: ${err?.message || "Terjadi kesalahan"}`);
     }
   }
 
@@ -734,6 +738,30 @@ export function ClientCasesPage() {
         <Card className="p-10 text-center text-slate-400">
           <Clock className="h-7 w-7 mx-auto animate-spin mb-2 text-blue-500" />
           <p className="text-xs">Memuat data kasus...</p>
+        </Card>
+      ) : isError ? (
+        <Card className="p-8 text-center border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/10">
+          <div className="flex h-10 w-10 mx-auto items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-400">
+            <AlertTriangle className="h-5 w-5" />
+          </div>
+          <h3 className="mt-2.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Gagal Memuat Data Kasus dari Database
+          </h3>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 max-w-lg mx-auto">
+            {error?.code === "PGRST205" || error?.code === "42P01"
+              ? "Tabel public.client_cases belum tersedia di Supabase. Jalankan skrip supabase/create_client_cases_table.sql di Supabase SQL Editor untuk mengaktifkan fitur ini."
+              : error?.message || "Terjadi kesalahan saat mengambil data kasus dari Supabase."}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => refetch()}
+            className="mt-4 gap-1.5"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Coba Lagi</span>
+          </Button>
         </Card>
       ) : filteredCases.length === 0 ? (
         <Card className="p-10 text-center border-dashed">
@@ -1966,7 +1994,7 @@ export function ClientCasesPage() {
                 <Button
                   type="submit"
                   size="sm"
-                  loading={isCreating || isUpdating}
+                  loading={isCreating || isUpdating || isUploadingInvoice}
                   className="bg-blue-600 hover:bg-blue-700 text-white"
                 >
                   {editingCase ? "Simpan Perubahan" : "Simpan Kasus"}

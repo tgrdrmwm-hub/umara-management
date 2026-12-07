@@ -67,6 +67,7 @@ export function useClientCases() {
     cases: query.data ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
+    error: query.error,
     refetch: query.refetch,
     createCase: createMutation.mutateAsync,
     isCreating: createMutation.isPending,

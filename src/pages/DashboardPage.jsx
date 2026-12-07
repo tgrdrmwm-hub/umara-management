@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   Briefcase,
@@ -41,24 +40,12 @@ import {
 } from "../components/ui/ChartWrapper";
 import { taxServiceDefinitions } from "../constants/taxServices";
 import { useAppData } from "../hooks/useAppData";
-import { fetchClientCases, getLocalClientCases } from "../services/clientCases";
+import { useClientCases } from "../hooks/useClientCases";
 import { cn } from "../utils/cn";
 
 export function DashboardPage() {
   const { data } = useAppData();
-  const [clientCases, setClientCases] = useState(() => getLocalClientCases());
-
-  useEffect(() => {
-    let isMounted = true;
-    fetchClientCases().then((res) => {
-      if (isMounted && res) {
-        setClientCases(res);
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const { cases: clientCases } = useClientCases();
 
   if (!data) return null;
 

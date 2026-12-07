@@ -17,7 +17,6 @@ create table if not exists public.client_cases (
   sj boolean not null default false,
   uraian text,
   penyelesaian text,
-  invoice_url text,
   status text not null default 'Case Berjalan',
   created_by text,
   created_at timestamptz not null default now(),
@@ -31,14 +30,38 @@ alter table if exists public.client_cases add column if not exists invoice_url t
 -- Enable RLS
 alter table public.client_cases enable row level security;
 
--- Policy for authenticated users
+-- Policy for authenticated users (non-destructive)
 DO $$
 BEGIN
-  DROP POLICY IF EXISTS "authenticated users can manage client cases" ON public.client_cases;
-  CREATE POLICY "authenticated users can manage client cases"
-    ON public.client_cases FOR ALL TO authenticated USING (true) WITH CHECK (true);
-EXCEPTION WHEN duplicate_object THEN NULL;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'client_cases'
+      AND policyname = 'authenticated users can manage client cases'
+  ) THEN
+    CREATE POLICY "authenticated users can manage client cases"
+      ON public.client_cases FOR ALL TO authenticated USING (true) WITH CHECK (true);
+  END IF;
 END $$;
 
 -- Grants
 GRANT ALL ON TABLE public.client_cases TO anon, authenticated, service_role;
+
+-- Ensure Realtime publication includes client_cases
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'client_cases'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.client_cases;
+  END IF;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+-- Reload PostgREST schema cache
+NOTIFY pgrst, 'reload schema';
