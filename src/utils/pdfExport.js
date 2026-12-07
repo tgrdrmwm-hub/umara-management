@@ -1,4 +1,4 @@
-import { formatRupiah } from "./payrollCalculator.js";
+import { STANDBY_FIXED_BASE_SALARY, formatRupiah } from "./payrollCalculator.js";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -330,7 +330,7 @@ export function buildPayrollPdfHtml({
     <div>
       Keterangan Presensi: <strong>H</strong> = Total Hari Masuk, <strong>T</strong> = Terlambat, <strong>I</strong> = Izin. Potongan Terlambat Lama = <strong>Rp 10.000 / jam</strong>.
       <br />
-      <span style="color:#64748b">Khusus Tegar Darmawan (24 jam standby): gaji pokok tetap Rp 1.000.000 (non-harian), tanpa uang jabatan &amp; uang tertib (-), bebas potongan keterlambatan datang (hanya potong tunjangan makan &amp; transport), uang lembur (-).</span>
+      <span style="color:#64748b">Khusus Tegar Darmawan (24 jam standby): gaji pokok tetap ${escapeHtml(formatRupiah(STANDBY_FIXED_BASE_SALARY))} (non-harian), tanpa uang jabatan &amp; uang tertib (-), bebas potongan keterlambatan datang (hanya potong tunjangan makan &amp; transport), uang lembur (-).</span>
     </div>
     <div class="sign-box">
       <div>Disetujui Oleh,</div>

@@ -166,7 +166,7 @@ export function PayslipModal({ isOpen, onClose, payrollItem, monthStr }) {
                         1. Gaji Pokok
                         <span className="block text-[11px] text-slate-400">
                           {item.isStandby24h
-                            ? "Gaji Pokok Tetap Rp 1.000.000 (24 jam standby — tanpa hitungan per hari)"
+                            ? `Gaji Pokok Tetap ${formatRupiah(item.gajiPokok)} (24 jam standby — tanpa hitungan per hari)`
                             : item.hariMasuk >= 26
                               ? `Penuh (Masuk ${item.hariMasuk} hari)`
                               : `Prorata: ${item.hariMasuk} hari x ${formatRupiah(item.dailyRate)}`}

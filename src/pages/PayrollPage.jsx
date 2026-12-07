@@ -34,6 +34,7 @@ import {
   POSITION_SYMBOLS,
   DEFAULT_STAFF_ASSIGNMENTS,
   WORK_DAYS_PER_MONTH,
+  STANDBY_FIXED_BASE_SALARY,
   formatRupiah,
   filterStaffAttendance,
   getPayrollCutoffRange,
@@ -1229,7 +1230,7 @@ export function PayrollPage() {
                   Aturan Khusus Pekerjaan 24 Jam Standby (Tegar Darmawan)
                 </h4>
                 <p>
-                  • Gaji Pokok ditetapkan tetap sebesar <strong>Rp 1.000.000</strong> per bulan tanpa hitungan prorata harian.
+                  • Gaji Pokok ditetapkan tetap sebesar <strong>{formatRupiah(STANDBY_FIXED_BASE_SALARY)}</strong> per bulan tanpa hitungan prorata harian.
                   <br />
                   • Tanpa Uang Jabatan &amp; tanpa Uang Tertib (Rp 0 / ditampilkan <strong>-</strong>).
                   <br />
