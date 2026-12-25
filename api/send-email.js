@@ -1,36 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
+import { applyCors, parseJsonBody } from './_security.js';
 
-async function parseBody(req) {
-  if (req.body) {
-    if (typeof req.body === 'string') {
-      try {
-        return JSON.parse(req.body);
-      } catch {
-        return {};
-      }
-    }
-    return req.body;
-  }
-  return new Promise((resolve) => {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(body || '{}'));
-      } catch {
-        resolve({});
-      }
-    });
-    req.on('error', () => resolve({}));
-  });
-}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_EMAIL_ROLES = ['owner', 'developer', 'manager', 'admin'];
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyCors(req, res, true);
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -41,7 +16,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Verifikasi Token Otentikasi Supabase
+    // Verifikasi Token Otentikasi Supabase & Role Pengirim
     const authHeader = req.headers.authorization || req.headers.Authorization;
     const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
     const anonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
@@ -57,16 +32,37 @@ export default async function handler(req, res) {
       if (authErr || !user) {
         return res.status(401).json({ error: 'Akses ditolak: Sesi login tidak valid atau telah kedaluwarsa.' });
       }
+
+      if (serviceKey) {
+        const { data: profile } = await supabaseAdmin
+          .from('users')
+          .select('role, status')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (profile?.status === 'inactive' || !ALLOWED_EMAIL_ROLES.includes(profile?.role)) {
+          return res.status(403).json({ error: 'Akses ditolak: Hanya admin/manager/owner/developer yang dapat mengirim email sistem.' });
+        }
+      }
     }
 
-    const parsed = await parseBody(req);
+    const parsed = await parseJsonBody(req);
     const { to, subject, html, text, apiKey, senderEmail } = parsed;
+
+    const recipients = (Array.isArray(to) ? to : [to])
+      .map((em) => String(em || '').trim())
+      .filter((em) => EMAIL_RE.test(em));
+
+    if (recipients.length === 0) {
+      return res.status(400).json({ error: 'Alamat email penerima tidak valid.' });
+    }
+
     const token =
-      apiKey ||
       process.env.MAIL_SENDER_API_KEY ||
       process.env.VITE_MAIL_SENDER_API_KEY ||
       process.env.VITE_RESEND_API_KEY ||
-      process.env.RESEND_API_KEY;
+      process.env.RESEND_API_KEY ||
+      apiKey;
 
     if (!token) {
       return res.status(400).json({
@@ -102,7 +98,7 @@ export default async function handler(req, res) {
             email: fromEmail,
             name: 'UMARA TAX Reminder',
           },
-          to: (Array.isArray(to) ? to : [to]).map((em) => ({
+          to: recipients.map((em) => ({
             email: em,
           })),
           subject: subject,
@@ -136,7 +132,7 @@ export default async function handler(req, res) {
           fromEmail && !fromEmail.includes('@example.com')
             ? fromEmail
             : 'UMARA TAX Reminder <onboarding@resend.dev>',
-        to: Array.isArray(to) ? to : [to],
+        to: recipients,
         subject: subject,
         html: html,
         text: text,
@@ -152,6 +148,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ success: true, id: resendData.id });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error('send-email error:', err);
+    return res.status(500).json({ error: 'Terjadi kesalahan saat mengirim email.' });
   }
 }

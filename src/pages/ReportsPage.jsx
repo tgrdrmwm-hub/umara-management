@@ -2,6 +2,7 @@ import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { useAppData } from "../hooks/useAppData";
+import { escapeHtml } from "../utils/htmlEscape";
 
 const reportMeta = {
   Pajak: {
@@ -121,10 +122,11 @@ export function ReportsPage() {
 
   function exportPdf(type) {
     const rows = getRowsByType(type);
+    const safeType = escapeHtml(type);
     const html = `
       <html>
         <head>
-          <title>Laporan ${type} - UMARA TAX</title>
+          <title>Laporan ${safeType} - UMARA TAX</title>
           <style>
             body { font-family: sans-serif; padding: 20px; color: #111; }
             h1 { text-align: center; margin-bottom: 20px; font-size: 24px; }
@@ -138,10 +140,10 @@ export function ReportsPage() {
           </style>
         </head>
         <body>
-          <h1>Laporan ${type} - UMARA TAX</h1>
+          <h1>Laporan ${safeType} - UMARA TAX</h1>
           <table>
             <thead>
-              <tr>${rows[0].map((h) => "<th>" + h + "</th>").join("")}</tr>
+              <tr>${rows[0].map((h) => "<th>" + escapeHtml(h) + "</th>").join("")}</tr>
             </thead>
             <tbody>
               ${rows
@@ -150,7 +152,7 @@ export function ReportsPage() {
                   (row) =>
                     "<tr>" +
                     row
-                      .map((cell) => "<td>" + (cell || "-") + "</td>")
+                      .map((cell) => "<td>" + escapeHtml(cell || "-") + "</td>")
                       .join("") +
                     "</tr>",
                 )

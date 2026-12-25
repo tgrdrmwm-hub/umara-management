@@ -27,6 +27,7 @@ import { Input } from "../components/ui/Input";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
 import { useDragToScroll } from "../hooks/useDragToScroll";
+import { escapeHtml } from "../utils/htmlEscape";
 import {
   createDailyReport,
   deleteDailyReport,
@@ -440,22 +441,22 @@ export function DailyReportsPage() {
             <div class="report-card">
               <div class="report-card-header">
                 <div>
-                  <strong>${r.staff}</strong>
+                  <strong>${escapeHtml(r.staff)}</strong>
                 </div>
                 <div>
-                  <span style="font-size: 11px; color: #64748b; margin-right: 8px;">${r.reportDate} ${r.reportTime ? `(${r.reportTime})` : ""}</span>
-                  <span class="badge ${r.status === "Selesai" ? "badge-success" : r.status === "Sebagian Selesai" ? "badge-warn" : "badge-danger"}">${r.status}</span>
+                  <span style="font-size: 11px; color: #64748b; margin-right: 8px;">${escapeHtml(r.reportDate)} ${r.reportTime ? `(${escapeHtml(r.reportTime)})` : ""}</span>
+                  <span class="badge ${r.status === "Selesai" ? "badge-success" : r.status === "Sebagian Selesai" ? "badge-warn" : "badge-danger"}">${escapeHtml(r.status)}</span>
                 </div>
               </div>
 
               <div class="section-title">Aktivitas & Pekerjaan yang Dilakukan:</div>
-              <div class="content">${r.tasksSummary || "-"}</div>
+              <div class="content">${escapeHtml(r.tasksSummary || "-")}</div>
 
               ${
                 r.obstacles
                   ? `
                 <div class="section-title" style="color: #b45309;">Kendala / Hambatan:</div>
-                <div class="content" style="color: #92400e;">${r.obstacles}</div>
+                <div class="content" style="color: #92400e;">${escapeHtml(r.obstacles)}</div>
               `
                   : ""
               }
@@ -464,7 +465,7 @@ export function DailyReportsPage() {
                 r.tomorrowPlan
                   ? `
                 <div class="section-title" style="color: #2563eb;">Rencana Kerja Besok:</div>
-                <div class="content" style="color: #1e40af;">${r.tomorrowPlan}</div>
+                <div class="content" style="color: #1e40af;">${escapeHtml(r.tomorrowPlan)}</div>
               `
                   : ""
               }

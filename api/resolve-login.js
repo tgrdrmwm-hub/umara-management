@@ -1,36 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
-
-async function parseBody(req) {
-  if (req.body) {
-    if (typeof req.body === 'string') {
-      try {
-        return JSON.parse(req.body);
-      } catch {
-        return {};
-      }
-    }
-    return req.body;
-  }
-  return new Promise((resolve) => {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(body || '{}'));
-      } catch {
-        resolve({});
-      }
-    });
-    req.on('error', () => resolve({}));
-  });
-}
+import { applyCors, parseJsonBody } from './_security.js';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCors(req, res, false);
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -41,10 +13,10 @@ export default async function handler(req, res) {
   }
 
   try {
-    const parsed = await parseBody(req);
-    const input = (parsed.input || '').trim().toLowerCase();
-    if (!input) {
-      return res.status(400).json({ error: 'Input wajib diisi' });
+    const parsed = await parseJsonBody(req);
+    const input = String(parsed.input || '').trim().toLowerCase();
+    if (!input || input.length > 120) {
+      return res.status(400).json({ error: 'Input wajib diisi dan tidak valid' });
     }
 
     const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -81,6 +53,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ email: targetEmail });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error('resolve-login error:', err);
+    return res.status(500).json({ error: 'Terjadi kesalahan saat memproses permintaan.' });
   }
 }
