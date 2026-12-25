@@ -105,7 +105,7 @@ export function AdjustPayrollModal({
                 ? "Khusus 24 jam standby — lembur tidak dihitung (tampil '-' di rekap & slip gaji)."
                 : (
                   <>
-                    Tarif: {formatRupiah(estimatedRate)}/jam. Total uang lembur: <strong className="text-slate-700 dark:text-slate-300">{formatRupiah(estimatedOvertimeTotal)}</strong>. (Lembur dihitung per 1 jam penuh setelah durasi kerja ≥ 9 jam 15 mnt mulai 07:45 &amp; pulang ≥ 18:00; Sabtu ≥ 6 jam 15 mnt &amp; pulang ≥ 15:00).
+                    Tarif: {formatRupiah(estimatedRate)}/jam. Total uang lembur: <strong className="text-slate-700 dark:text-slate-300">{formatRupiah(estimatedOvertimeTotal)}</strong>. (Lembur dihitung per 1 jam penuh dari jam masuk asli setelah durasi kerja ≥ 9 jam 15 mnt &amp; pulang ≥ 17:00; Sabtu ≥ 6 jam 15 mnt &amp; pulang ≥ 14:00).
                   </>
                 )}
             </p>

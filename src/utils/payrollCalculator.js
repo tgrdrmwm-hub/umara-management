@@ -472,15 +472,14 @@ function parseTimeMinutes(timeStr) {
 
 /**
  * Menghitung jam lembur otomatis dari presensi sesuai aturan Umara:
- * - Jam kerja mulai dihitung paling cepat dari 07:45.
- * - Senin–Jumat: wajib 9 jam 15 menit (555 mnt) & pulang >= 18:00; kelebihan dibulatkan 1 jam penuh.
- * - Sabtu: wajib 6 jam 15 menit (375 mnt) & pulang >= 15:00; kelebihan dibulatkan 1 jam penuh.
+ * - Jam kerja dihitung dari jam check-in asli.
+ * - Senin–Jumat: wajib 9 jam 15 menit (555 mnt) & pulang >= 17:00; kelebihan dibulatkan 1 jam penuh.
+ * - Sabtu: wajib 6 jam 15 menit (375 mnt) & pulang >= 14:00; kelebihan dibulatkan 1 jam penuh.
  * - Minggu: 0 (kecuali diinput manual).
  */
 export function estimateOvertimeFromAttendance(staffAttendance = []) {
-  const EARLIEST_START_MIN = 7 * 60 + 45; // 07:45
-  const WEEKDAY_REQUIRED_MIN = 9 * 60 + 15; // 9 jam 15 menit (07:45 - 17:00)
-  const SATURDAY_REQUIRED_MIN = 6 * 60 + 15; // 6 jam 15 menit (07:45 - 14:00)
+  const WEEKDAY_REQUIRED_MIN = 9 * 60 + 15; // 9 jam 15 menit
+  const SATURDAY_REQUIRED_MIN = 6 * 60 + 15; // 6 jam 15 menit
 
   let overtimeHours = 0;
   staffAttendance.forEach((att) => {
@@ -494,11 +493,10 @@ export function estimateOvertimeFromAttendance(staffAttendance = []) {
     const outMinutes = parseTimeMinutes(att.checkOut);
     if (inMinutes === null || outMinutes === null) return;
 
-    const effectiveIn = Math.max(inMinutes, EARLIEST_START_MIN);
     const isSaturday = dayOfWeek === 6;
-    const minCheckOut = isSaturday ? 15 * 60 : 18 * 60;
+    const minCheckOut = isSaturday ? 14 * 60 : 17 * 60;
     const requiredDuration = isSaturday ? SATURDAY_REQUIRED_MIN : WEEKDAY_REQUIRED_MIN;
-    const extraMinutes = outMinutes - effectiveIn - requiredDuration;
+    const extraMinutes = outMinutes - inMinutes - requiredDuration;
 
     if (outMinutes >= minCheckOut && extraMinutes >= 60) {
       overtimeHours += Math.floor(extraMinutes / 60);

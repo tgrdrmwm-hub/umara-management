@@ -61,12 +61,24 @@ function getToday() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function isSaturdayDate(dateStr) {
+  if (!dateStr) return false;
+  const parts = String(dateStr).split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return false;
+  return new Date(parts[0], parts[1] - 1, parts[2]).getDay() === 6;
+}
+
+function getDefaultCheckOut(dateStr) {
+  return isSaturdayDate(dateStr) ? "14:00" : "17:00";
+}
+
 function getEmptyAttendance(staff = "") {
+  const today = getToday();
   return {
     staff,
-    date: getToday(),
+    date: today,
     checkIn: "08:00",
-    checkOut: "17:00",
+    checkOut: getDefaultCheckOut(today),
     status: "Hadir",
   };
 }
@@ -139,7 +151,7 @@ function generateWeekDays(mondayStr, includeSat, currentStaff, existingAttendanc
       dayName,
       enabled: true,
       checkIn: found?.checkIn || "08:00",
-      checkOut: found?.checkOut || "17:00",
+      checkOut: found?.checkOut || getDefaultCheckOut(curDate),
       status: found?.status || "Hadir",
       isExisting: !!found,
       existingId: found?.id,
@@ -318,11 +330,14 @@ export function AttendancePage() {
         ...d,
         status: quickFill.status,
         checkIn: quickFill.checkIn,
-        checkOut: quickFill.checkOut,
+        checkOut:
+          d.dayName === "Sabtu" && quickFill.checkOut === "17:00"
+            ? "14:00"
+            : quickFill.checkOut,
         enabled: true,
       }))
     );
-    toast.info("Jam dan status diterapkan ke semua hari.");
+    toast.info("Jam dan status diterapkan ke semua hari (Sabtu default 14:00).");
   }
 
   async function submitWeeklyAttendance() {
@@ -677,7 +692,17 @@ export function AttendancePage() {
               <Input
                 type="date"
                 value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
+                onChange={(e) => {
+                  const newDate = e.target.value;
+                  const nextDefaultOut = getDefaultCheckOut(newDate);
+                  const shouldAutoSwitchOut =
+                    !editing && (form.checkOut === "17:00" || form.checkOut === "14:00");
+                  setForm({
+                    ...form,
+                    date: newDate,
+                    checkOut: shouldAutoSwitchOut ? nextDefaultOut : form.checkOut,
+                  });
+                }}
               />
             </div>
             <div className="space-y-1">
@@ -692,7 +717,12 @@ export function AttendancePage() {
             </div>
             <div className="space-y-1">
               <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                Jam Pulang
+                Jam Pulang{" "}
+                {isSaturdayDate(form.date) && (
+                  <span className="text-amber-600 dark:text-amber-400 font-normal">
+                    (Sabtu s/d 14:00)
+                  </span>
+                )}
               </label>
               <Input
                 type="time"
@@ -1269,7 +1299,7 @@ export function AttendancePage() {
                     checked={includeSaturday}
                     onChange={(e) => handleIncludeSaturdayToggle(e.target.checked)}
                   />
-                  <span>Sertakan hari Sabtu (6 hari kerja)</span>
+                  <span>Sertakan hari Sabtu (6 hari kerja, pulang 14:00)</span>
                 </label>
               </div>
 

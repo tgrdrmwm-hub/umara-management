@@ -5,6 +5,8 @@ import {
   normalizeScenarioId,
   parseLateLongFromNotes,
   formatNotesWithLateLong,
+  getCanonicalStaffKey,
+  findDefaultStaffAssignment,
 } from "../utils/payrollCalculator";
 
 const STORAGE_SETTINGS_KEY = "umara_payroll_staff_settings_v1";
@@ -275,4 +277,148 @@ export async function saveMonthlyAdjustment(month, staffKey, staffName, adjustme
   }
 
   return merged;
+}
+
+function normalizeSettingRow(row, fallbackKey = "") {
+  if (!row) return null;
+  const key = String(row.staff_name || fallbackKey).toLowerCase().trim();
+  return {
+    key,
+    name: row.staff_name || fallbackKey,
+    dbStaffName: row.staff_name || fallbackKey,
+    jobTitle: row.job_title || "",
+    scenario: normalizeScenarioId(row.scenario) || DEFAULT_SCENARIO_ID,
+    symbol: row.position_symbol || "A",
+    customPositionAmount: row.custom_position_allowance ?? null,
+  };
+}
+
+function normalizeRecordRow(row) {
+  if (!row) return null;
+  const parsedNotes = parseLateLongFromNotes(row.notes);
+  const hasCol =
+    row.jam_terlambat_lama !== undefined && row.jam_terlambat_lama !== null;
+  return {
+    dbStaffName: row.staff_name,
+    manualOvertimeHours: row.jam_lembur,
+    manualLateLongHours: hasCol
+      ? Number(row.jam_terlambat_lama)
+      : parsedNotes.lateLongHours,
+    bonus: Number(row.bonus || 0),
+    deductions: Number(row.potongan || 0),
+    notes: parsedNotes.cleanNotes,
+    status: row.status || "Draft",
+    scenario: normalizeScenarioId(row.scenario) || row.scenario,
+    symbol: row.position_symbol,
+  };
+}
+
+/**
+ * Ambil pengaturan gaji & penyesuaian bulan tertentu HANYA untuk 1 staf (user yang sedang login).
+ * Tidak mengambil atau menyimpan data gaji staf lain ke localStorage.
+ */
+export async function fetchMyPayrollData(user, month) {
+  if (!user || !month) {
+    return { setting: null, record: null, source: "none" };
+  }
+
+  const canonicalKey = getCanonicalStaffKey(user);
+  const defaultMeta = findDefaultStaffAssignment(user);
+  const candidates = [
+    canonicalKey,
+    user.name,
+    defaultMeta?.key,
+    defaultMeta?.name,
+  ].filter(Boolean);
+
+  const localSettings = getLocalSalarySettings();
+  const localRecords = getLocalPayrollRecords();
+  const localMonthRecords = {};
+  Object.entries(localRecords).forEach(([k, v]) => {
+    if (k.startsWith(`${month}_`)) {
+      localMonthRecords[k.slice(month.length + 1)] = v;
+    }
+  });
+
+  const fallbackSetting = resolveStaffMapEntry(localSettings, candidates) || (
+    defaultMeta
+      ? {
+          key: defaultMeta.key,
+          name: defaultMeta.name,
+          jobTitle: defaultMeta.jobTitle,
+          scenario: defaultMeta.scenario,
+          symbol: defaultMeta.symbol,
+          customPositionAmount: null,
+        }
+      : null
+  );
+  const fallbackRecord = resolveStaffMapEntry(localMonthRecords, candidates);
+
+  if (!supabase) {
+    return {
+      setting: fallbackSetting,
+      record: fallbackRecord,
+      source: "local",
+    };
+  }
+
+  // 1. Coba RPC aman get_my_payroll_data (terikat ke auth.uid())
+  try {
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      "get_my_payroll_data",
+      { p_month: month },
+    );
+
+    if (!rpcError && rpcData) {
+      return {
+        setting: normalizeSettingRow(rpcData.setting, canonicalKey) || fallbackSetting,
+        record: normalizeRecordRow(rpcData.record) || fallbackRecord,
+        source: "rpc",
+      };
+    }
+  } catch (err) {
+    console.warn("get_my_payroll_data RPC fallback:", err);
+  }
+
+  // 2. Fallback query terfilter ke kandidat nama staf ini saja
+  try {
+    const candidateNames = Array.from(
+      new Set(candidates.map((c) => String(c).trim()).filter(Boolean)),
+    );
+
+    let settingRow = null;
+    let recordRow = null;
+
+    if (candidateNames.length > 0) {
+      const [{ data: sData }, { data: rData }] = await Promise.all([
+        supabase
+          .from("staff_salary_settings")
+          .select("*")
+          .in("staff_name", candidateNames)
+          .limit(1),
+        supabase
+          .from("payroll_records")
+          .select("*")
+          .eq("month", month)
+          .in("staff_name", candidateNames)
+          .limit(1),
+      ]);
+
+      settingRow = sData?.[0] || null;
+      recordRow = rData?.[0] || null;
+    }
+
+    return {
+      setting: normalizeSettingRow(settingRow, canonicalKey) || fallbackSetting,
+      record: normalizeRecordRow(recordRow) || fallbackRecord,
+      source: settingRow || recordRow ? "supabase" : "local",
+    };
+  } catch (err) {
+    console.warn("fetchMyPayrollData fallback notice:", err);
+    return {
+      setting: fallbackSetting,
+      record: fallbackRecord,
+      source: "local",
+    };
+  }
 }

@@ -14,6 +14,7 @@ import {
   Check,
   Shield,
   Sparkles,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,7 +24,9 @@ import { Badge } from "./ui/Badge";
 import { Card } from "./ui/Card";
 import { updateUserBiodata } from "../services/database";
 import { useAuth } from "../hooks/useAuth";
-import { determineScenarioFromJoinDate, calculateTenure } from "../utils/payrollCalculator";
+import { determineScenarioFromJoinDate } from "../utils/payrollCalculator";
+import { MySalaryPanel } from "./MySalaryPanel";
+import { PayslipModal } from "./payroll/PayslipModal";
 
 export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
   const { user: currentUser } = useAuth();
@@ -33,7 +36,12 @@ export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
   const isSelf = Boolean(currentUser && user && currentUser.id === user.id);
   const isDeveloper = currentUser?.role === "developer";
   const isOwner = currentUser?.role === "owner";
+  const isMagangRole = ["magang", "staff_magang"].includes(user?.role);
+  const canViewMySalary = Boolean(isSelf && !isMagangRole);
   const userCanEdit = Boolean(canEdit && (isSelf || isDeveloper || isOwner));
+
+  const [activeTab, setActiveTab] = useState("profile");
+  const [payslipPreview, setPayslipPreview] = useState(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -62,10 +70,23 @@ export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
         joinDate: user.joinDate || user.join_date || "",
       });
       setAvatarPreview(user.avatar || "");
+      setActiveTab("profile");
+      setPayslipPreview(null);
     }
   }, [user]);
 
   if (!isOpen || !user) return null;
+
+  if (payslipPreview) {
+    return (
+      <PayslipModal
+        isOpen={true}
+        onClose={() => setPayslipPreview(null)}
+        payrollItem={payslipPreview.item}
+        monthStr={payslipPreview.monthStr}
+      />
+    );
+  }
 
   // Handler untuk kompresi dan upload foto profil lokal
   const handleImageChange = (e) => {
@@ -272,6 +293,52 @@ export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
           </div>
         </div>
 
+        {/* Tab Switcher (hanya tampil jika user membuka profilnya sendiri & bukan magang) */}
+        {canViewMySalary && (
+          <div className="mb-4 flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            <button
+              type="button"
+              onClick={() => setActiveTab("profile")}
+              className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                activeTab === "profile"
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              <span>Biodata</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("salary")}
+              className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                activeTab === "salary"
+                  ? "bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-emerald-300"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              <span>Gaji Saya</span>
+            </button>
+          </div>
+        )}
+
+        {canViewMySalary && activeTab === "salary" ? (
+          <div className="space-y-4">
+            <MySalaryPanel
+              user={user}
+              onOpenPayslip={(item, monthStr) =>
+                setPayslipPreview({ item, monthStr })
+              }
+            />
+            <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-white/8">
+              <Button type="button" variant="secondary" onClick={onClose}>
+                Tutup
+              </Button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Status Akses / Permission Banner */}
         <div className="mb-4">
           {!userCanEdit && (
@@ -505,6 +572,8 @@ export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
             )}
           </div>
         </form>
+        </>
+        )}
       </Card>
     </div>
   );
