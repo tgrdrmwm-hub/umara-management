@@ -181,6 +181,12 @@ export function AttendancePage() {
   const [filterStaff, setFilterStaff] = useState("ALL");
   const [filterPeriod, setFilterPeriod] = useState("ALL");
   const [sortOrder, setSortOrder] = useState("desc"); // 'desc' | 'asc'
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [selectedCalDate, setSelectedCalDate] = useState(null);
+  const [calendarStaff, setCalendarStaff] = useState("ALL");
   const tableDrag = useDragToScroll();
   const weeklyTableDrag = useDragToScroll();
 
@@ -444,6 +450,25 @@ export function AttendancePage() {
       status: row.status,
     });
     setShowForm(true);
+  }
+
+  function openFormForDate(dateStr) {
+    const prefillStaff =
+      calendarStaff !== "ALL"
+        ? calendarStaff
+        : !isAdmin && !isMagangRole
+          ? user?.name || ""
+          : "";
+    setEditing(null);
+    setForm({
+      staff: prefillStaff,
+      date: dateStr,
+      checkIn: "08:00",
+      checkOut: getDefaultCheckOut(dateStr),
+      status: "Hadir",
+    });
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function closeForm() {
@@ -791,95 +816,409 @@ export function AttendancePage() {
       </div>
 
       {/* Calendar */}
-      <Card className="p-3 sm:p-6 relative overflow-hidden bg-gradient-to-b from-white to-slate-50/50 dark:from-slate-900 dark:to-slate-900/50">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
-        
-        <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shadow-inner dark:bg-indigo-500/10 dark:text-indigo-400">
-              <CalendarDays className="h-5 w-5" />
+      {(() => {
+        const calYear = calendarMonth.getFullYear();
+        const calMonth = calendarMonth.getMonth();
+        const calMonthLabel = calendarMonth.toLocaleDateString("id-ID", {
+          month: "long",
+          year: "numeric",
+        });
+        const calDaysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        const firstDayOfMonth = new Date(calYear, calMonth, 1).getDay();
+        const daysInPrevMonth = new Date(calYear, calMonth, 0).getDate();
+        const firstDayIndex = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
+        const todayStr = toISODate(new Date());
+
+        const effectiveCalStaff =
+          calendarStaff !== "ALL" && currentTabStaffList.includes(calendarStaff)
+            ? calendarStaff
+            : "ALL";
+        const calRecords =
+          effectiveCalStaff === "ALL"
+            ? attendance
+            : attendance.filter((r) => r.staff === effectiveCalStaff);
+
+        const recordsByDate = {};
+        calRecords.forEach((r) => {
+          if (!r.date) return;
+          if (!recordsByDate[r.date]) recordsByDate[r.date] = [];
+          recordsByDate[r.date].push(r);
+        });
+
+        let filledWorkDays = 0;
+        const missingDates = [];
+        for (let d = 1; d <= calDaysInMonth; d++) {
+          const dt = new Date(calYear, calMonth, d);
+          const dateStr = toISODate(dt);
+          const isSunday = dt.getDay() === 0;
+          const isFuture = dateStr > todayStr;
+          const hasRec = Boolean(recordsByDate[dateStr]?.length);
+          if (!isSunday && !isFuture) {
+            if (hasRec) filledWorkDays += 1;
+            else missingDates.push({ day: d, dateStr });
+          }
+        }
+
+        const gridDays = [];
+        for (let i = 0; i < firstDayIndex; i++) {
+          gridDays.push({
+            type: "prev",
+            date: daysInPrevMonth - firstDayIndex + i + 1,
+          });
+        }
+        for (let i = 1; i <= calDaysInMonth; i++) {
+          gridDays.push({ type: "current", date: i });
+        }
+        const remainingDays = 42 - gridDays.length;
+        for (let i = 1; i <= remainingDays; i++) {
+          gridDays.push({ type: "next", date: i });
+        }
+
+        const selectedRecords = selectedCalDate
+          ? recordsByDate[selectedCalDate] || []
+          : [];
+
+        const getPrimaryDayStyle = (dayRecords) => {
+          const statuses = new Set(dayRecords.map((r) => r.status));
+          if (statuses.has("Terlambat")) {
+            return "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 ring-1 ring-inset ring-amber-300 dark:ring-amber-500/40 hover:bg-amber-100";
+          }
+          if (statuses.has("Izin")) {
+            return "bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 ring-1 ring-inset ring-indigo-300 dark:ring-indigo-500/40 hover:bg-indigo-100";
+          }
+          if (statuses.has("Remote")) {
+            return "bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300 ring-1 ring-inset ring-teal-300 dark:ring-teal-500/40 hover:bg-teal-100";
+          }
+          return "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 ring-1 ring-inset ring-emerald-300 dark:ring-emerald-500/40 hover:bg-emerald-100";
+        };
+
+        const getStatusDotColor = (status) => {
+          if (status === "Terlambat") return "bg-amber-500";
+          if (status === "Izin") return "bg-indigo-500";
+          if (status === "Remote") return "bg-teal-500";
+          return "bg-emerald-500";
+        };
+
+        return (
+          <Card className="p-3 sm:p-6 relative overflow-hidden bg-gradient-to-b from-white to-slate-50/50 dark:from-slate-900 dark:to-slate-900/50">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
+
+            {/* Header: Month Nav + Staff Filter */}
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between relative z-10">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shadow-inner dark:bg-indigo-500/10 dark:text-indigo-400">
+                  <CalendarDays className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCalendarMonth(new Date(calYear, calMonth - 1, 1));
+                        setSelectedCalDate(null);
+                      }}
+                      className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white transition"
+                      title="Bulan sebelumnya"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 min-w-[130px] text-center capitalize">
+                      {calMonthLabel}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCalendarMonth(new Date(calYear, calMonth + 1, 1));
+                        setSelectedCalDate(null);
+                      }}
+                      className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white transition"
+                      title="Bulan berikutnya"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 pl-1">
+                    Klik tanggal untuk lihat detail atau langsung isi presensi
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={effectiveCalStaff}
+                  onChange={(e) => {
+                    setCalendarStaff(e.target.value);
+                    setSelectedCalDate(null);
+                  }}
+                  className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-400 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <option value="ALL">Semua Staff</option>
+                  {currentTabStaffList.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const d = new Date();
+                    setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+                    setSelectedCalDate(todayStr);
+                  }}
+                  className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
+                >
+                  Hari Ini
+                </button>
+              </div>
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                {monthName} {now.getFullYear()}
-              </h2>
-              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Log presensi bulan ini</p>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-2 sm:gap-4 text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400">
-            <span className="flex items-center gap-1.5 sm:gap-2 px-2 py-1 rounded-md bg-white dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-white/5">
-              <span className="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 sm:h-2.5 sm:w-2.5 bg-indigo-500"></span>
+
+            {/* Summary Bar: Sudah Diisi vs Belum Diisi */}
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 text-[11px] sm:text-xs dark:border-white/8 dark:bg-slate-800/40 relative z-10">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                Sudah diisi: {filledWorkDays} hari
               </span>
-              Hari ini
-            </span>
-            <span className="flex items-center gap-1.5 sm:gap-2 px-2 py-1 rounded-md bg-white dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-white/5">
-              <span className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]" />
-              Ada presensi
-            </span>
-          </div>
-        </div>
-        
-        <div className="grid grid-cols-7 gap-y-2 sm:gap-y-4 gap-x-1 sm:gap-x-2 relative z-10">
-          {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => (
-            <div
-              key={d}
-              className="pb-1 text-center text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500"
-            >
-              {d}
+              <span className="text-slate-300 dark:text-slate-600">•</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-rose-700 dark:text-rose-400">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                Belum diisi: {missingDates.length} hari
+              </span>
+              {missingDates.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1 ml-0 sm:ml-1">
+                  {missingDates.slice(0, 10).map((m) => (
+                    <button
+                      key={m.dateStr}
+                      type="button"
+                      onClick={() => setSelectedCalDate(m.dateStr)}
+                      className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30 transition cursor-pointer"
+                      title={`Klik untuk isi presensi ${formatDisplayDate(m.dateStr)}`}
+                    >
+                      {m.day}
+                    </button>
+                  ))}
+                  {missingDates.length > 10 && (
+                    <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium">
+                      +{missingDates.length - 10} lainnya
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
-          ))}
-          
-          {(() => {
-            const year = now.getFullYear();
-            const month = now.getMonth();
-            const firstDayOfMonth = new Date(year, month, 1).getDay();
-            const daysInPrevMonth = new Date(year, month, 0).getDate();
-            const firstDayIndex = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
-            
-            const days = [];
-            for (let i = 0; i < firstDayIndex; i++) {
-              days.push({ type: 'prev', date: daysInPrevMonth - firstDayIndex + i + 1 });
-            }
-            for (let i = 1; i <= daysInMonth; i++) {
-              days.push({ type: 'current', date: i });
-            }
-            const remainingDays = 42 - days.length;
-            for (let i = 1; i <= remainingDays; i++) {
-              days.push({ type: 'next', date: i });
-            }
-            
-            return days.map((day, idx) => {
-              const isToday = day.type === 'current' && day.date === now.getDate();
-              const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day.date).padStart(2, "0")}`;
-              const hasAttendance = day.type === 'current' && attendance.some((r) => r.date === dateStr);
-              
-              return (
-                <div key={idx} className="flex justify-center">
-                  <div
-                    className={`relative flex h-8 w-8 sm:h-11 sm:w-11 items-center justify-center rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold transition-all duration-300 ${
-                      day.type !== 'current'
-                        ? 'text-slate-300 dark:text-slate-700'
-                        : isToday
-                          ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30 scale-105 sm:scale-110 z-10'
-                          : hasAttendance
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 hover:bg-emerald-100 hover:scale-105 ring-1 ring-inset ring-emerald-200 dark:ring-emerald-500/30'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:scale-105'
-                    } cursor-default group`}
-                  >
-                    {day.date}
-                    {hasAttendance && !isToday && (
-                      <span className="absolute bottom-1 h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-emerald-500 transition-transform group-hover:scale-150"></span>
-                    )}
+
+            {/* Color Legend */}
+            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] sm:text-[11px] font-medium text-slate-600 dark:text-slate-400 relative z-10">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                Hadir
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                Terlambat
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" />
+                Izin
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />
+                Remote
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-rose-100 border border-dashed border-rose-400 dark:bg-rose-500/20" />
+                Belum diisi
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-indigo-500" />
+                Hari ini
+              </span>
+            </div>
+
+            {/* Weekday Header */}
+            <div className="grid grid-cols-7 gap-y-2 sm:gap-y-3 gap-x-1 sm:gap-x-2 relative z-10">
+              {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => (
+                <div
+                  key={d}
+                  className={`pb-1 text-center text-[10px] sm:text-[11px] font-bold uppercase tracking-wider ${
+                    d === "Min"
+                      ? "text-rose-400 dark:text-rose-500"
+                      : d === "Sab"
+                        ? "text-amber-500 dark:text-amber-400"
+                        : "text-slate-400 dark:text-slate-500"
+                  }`}
+                >
+                  {d}
+                </div>
+              ))}
+
+              {gridDays.map((day, idx) => {
+                if (day.type !== "current") {
+                  return (
+                    <div key={idx} className="flex justify-center">
+                      <div className="flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-xl text-xs sm:text-sm font-medium text-slate-300 dark:text-slate-700">
+                        {day.date}
+                      </div>
+                    </div>
+                  );
+                }
+
+                const dateObj = new Date(calYear, calMonth, day.date);
+                const dateStr = toISODate(dateObj);
+                const isSunday = dateObj.getDay() === 0;
+                const isToday = dateStr === todayStr;
+                const isFuture = dateStr > todayStr;
+                const isSelected = selectedCalDate === dateStr;
+                const dayRecords = recordsByDate[dateStr] || [];
+                const hasAttendance = dayRecords.length > 0;
+                const isMissing = !hasAttendance && !isSunday && !isFuture;
+                const uniqueStatuses = Array.from(
+                  new Set(dayRecords.map((r) => r.status || "Hadir")),
+                ).slice(0, 4);
+
+                let cellStyle =
+                  "text-slate-400 dark:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800";
+                if (hasAttendance) {
+                  cellStyle = getPrimaryDayStyle(dayRecords);
+                } else if (isMissing) {
+                  cellStyle =
+                    "bg-rose-50/90 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300 border border-dashed border-rose-300 dark:border-rose-500/40 hover:bg-rose-100 dark:hover:bg-rose-500/20";
+                } else if (isSunday) {
+                  cellStyle =
+                    "text-rose-300 dark:text-rose-800 hover:bg-slate-50 dark:hover:bg-slate-800/40";
+                }
+
+                return (
+                  <div key={idx} className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCalDate(isSelected ? null : dateStr)}
+                      title={
+                        hasAttendance
+                          ? `${formatDisplayDate(dateStr)} — ${dayRecords.length} presensi`
+                          : isMissing
+                            ? `${formatDisplayDate(dateStr)} — Belum diisi (klik untuk isi)`
+                            : formatDisplayDate(dateStr)
+                      }
+                      className={`relative flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${cellStyle} ${
+                        isToday
+                          ? "ring-2 ring-indigo-600 ring-offset-1 dark:ring-offset-slate-900 font-bold"
+                          : ""
+                      } ${isSelected ? "scale-105 shadow-md outline-2 outline-slate-900/20 dark:outline-white/30" : ""}`}
+                    >
+                      {day.date}
+                      {hasAttendance && (
+                        <span className="absolute bottom-1 flex items-center gap-0.5">
+                          {uniqueStatuses.map((st) => (
+                            <span
+                              key={st}
+                              className={`h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full ${getStatusDotColor(st)}`}
+                            />
+                          ))}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Selected Date Detail Panel */}
+            {selectedCalDate && (
+              <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-white/10 dark:bg-slate-800/60 relative z-10">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100 dark:border-white/8">
+                  <div>
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {formatDisplayDate(selectedCalDate)}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {selectedRecords.length > 0
+                        ? `${selectedRecords.length} data presensi tercatat`
+                        : "Belum ada presensi pada tanggal ini"}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      type="button"
+                      onClick={() => openFormForDate(selectedCalDate)}
+                      className="h-7 gap-1 text-[11px]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Isi Presensi</span>
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCalDate(null)}
+                      className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10"
+                      aria-label="Tutup detail"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
                 </div>
-              );
-            });
-          })()}
-        </div>
-      </Card>
+
+                {selectedRecords.length === 0 ? (
+                  <p className="text-xs text-rose-600 dark:text-rose-400">
+                    {isSaturdayDate(selectedCalDate)
+                      ? "Tanggal ini hari Sabtu (jam pulang default 14:00). Klik 'Isi Presensi' untuk langsung mencatat."
+                      : "Klik tombol 'Isi Presensi' di atas untuk langsung mengisi tanggal ini."}
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                    {selectedRecords.map((rec) => (
+                      <div
+                        key={rec.id || `${rec.staff}-${rec.date}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs dark:border-white/5 dark:bg-slate-900/40"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`h-2 w-2 rounded-full shrink-0 ${getStatusDotColor(rec.status)}`}
+                          />
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {rec.staff}
+                          </span>
+                          <Badge
+                            tone={
+                              rec.status === "Hadir"
+                                ? "green"
+                                : rec.status === "Terlambat"
+                                  ? "amber"
+                                  : rec.status === "Izin"
+                                    ? "blue"
+                                    : "teal"
+                            }
+                            className="text-[10px]"
+                          >
+                            {rec.status}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
+                          <span className="font-mono text-[11px]">
+                            {rec.checkIn || "—"} – {rec.checkOut || "—"}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-500">
+                            {calcHours(rec.checkIn, rec.checkOut).toFixed(1)} jam
+                          </span>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => startEdit(rec)}
+                              className="rounded p-1 text-slate-400 hover:bg-white hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400 transition"
+                              title="Edit presensi"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        );
+      })()}
 
       {/* Chart */}
       <Card className="p-5">
