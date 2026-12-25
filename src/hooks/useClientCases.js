@@ -10,30 +10,43 @@ import { useEffect } from "react";
 
 const QUERY_KEY = ["client-cases"];
 
+let clientCasesChannel = null;
+let clientCasesSubscribers = 0;
+let clientCasesChannelSeq = 0;
+
 export function useClientCases() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!supabase) return;
 
-    try {
-      const channel = supabase
-        .channel("public-client-cases")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "client_cases" },
-          () => {
-            void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-          },
-        )
-        .subscribe();
+    clientCasesSubscribers += 1;
 
-      return () => {
-        void supabase.removeChannel(channel);
-      };
-    } catch (err) {
-      console.warn("Failed to subscribe to client_cases realtime channel:", err);
+    if (!clientCasesChannel) {
+      try {
+        clientCasesChannel = supabase
+          .channel(`public-client-cases-${++clientCasesChannelSeq}`)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "client_cases" },
+            () => {
+              void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+            },
+          )
+          .subscribe();
+      } catch (err) {
+        console.warn("Failed to subscribe to client_cases realtime channel:", err);
+      }
     }
+
+    return () => {
+      clientCasesSubscribers = Math.max(0, clientCasesSubscribers - 1);
+      if (clientCasesSubscribers === 0 && clientCasesChannel) {
+        const ch = clientCasesChannel;
+        clientCasesChannel = null;
+        void supabase.removeChannel(ch);
+      }
+    };
   }, [queryClient]);
 
   const query = useQuery({
