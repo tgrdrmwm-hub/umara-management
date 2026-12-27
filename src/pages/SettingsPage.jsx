@@ -52,8 +52,9 @@ export function SettingsPage() {
   }
 
   function backup() {
+    const { resendApiKey: _omittedApiKey, ...safeSettings } = settings;
     const payload = JSON.stringify(
-      { generatedAt: new Date().toISOString(), data, settings },
+      { generatedAt: new Date().toISOString(), data, settings: safeSettings },
       null,
       2,
     );
