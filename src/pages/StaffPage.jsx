@@ -25,12 +25,14 @@ import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
 import { useDragToScroll } from "../hooks/useDragToScroll";
 import { StaffProfileModal } from "../components/StaffProfileModal";
+import { computeStaffAttendanceStats } from "../utils/payrollCalculator";
 
 export function StaffPage() {
   const { data } = useAppData();
   const { user: currentUser } = useAuth();
   const [selectedStaff, setSelectedStaff] = useState(null);
   const tableDrag = useDragToScroll();
+  const allAttendance = data?.attendance ?? [];
 
   const staffUsers = useMemo(() => {
     const list =
@@ -187,11 +189,43 @@ export function StaffPage() {
                           maximumFractionDigits: 2,
                         })}
                       </td>
-                      <td className="px-4 py-3 text-xs font-medium text-slate-600 dark:text-slate-400">
-                        {user.attendanceRate}%
+                      <td className="px-4 py-3 text-xs font-medium">
+                        {(() => {
+                          const att = computeStaffAttendanceStats(
+                            user,
+                            allAttendance,
+                            "ALL",
+                          );
+                          return (
+                            <div
+                              title={`Total presensi: ${att.hariMasuk}× (Tepat waktu: ${att.hariTepatWaktu}× • Terlambat: ${att.hariTerlambat}× • Izin: ${att.hariIzin}×)`}
+                            >
+                              <div className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                                {att.hariMasuk}× hadir
+                              </div>
+                              {(att.hariTerlambat > 0 || att.hariIzin > 0) && (
+                                <div className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums">
+                                  {[
+                                    att.hariTerlambat > 0
+                                      ? `${att.hariTerlambat}× telat`
+                                      : null,
+                                    att.hariIzin > 0
+                                      ? `${att.hariIzin}× izin`
+                                      : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" • ")}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone="green" className="text-[10px]">
+                        <Badge
+                          tone={user.status === "inactive" ? "red" : "green"}
+                          className="text-[10px]"
+                        >
                           {user.status || "Aktif"}
                         </Badge>
                       </td>

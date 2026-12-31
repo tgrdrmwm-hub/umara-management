@@ -7,6 +7,27 @@ export const WORK_DAYS_PER_MONTH = 26;
 export const LATE_LONG_PENALTY_PER_HOUR = 10000;
 export const STANDBY_FIXED_BASE_SALARY = 1000000;
 
+// Alias nama staf yang merujuk ke orang yang sama (key lowercase -> nama kanonik tampilan)
+const STAFF_CANONICAL_DISPLAY_ALIASES = {
+  mario: "Tomie Mario",
+  "tomie mario": "Tomie Mario",
+};
+
+/**
+ * Mengembalikan nama kanonik tampilan untuk alias staf yang sudah dipetakan
+ * (contoh: "Mario" / "mario" -> "Tomie Mario").
+ */
+export function getCanonicalAttendanceName(name = "") {
+  const raw = String(name || "").trim();
+  if (!raw) return "";
+  const lower = raw.toLowerCase().replace(/\s+/g, " ");
+  return STAFF_CANONICAL_DISPLAY_ALIASES[lower] || raw;
+}
+
+function normalizeAliasKey(name = "") {
+  return getCanonicalAttendanceName(name).toLowerCase().replace(/\s+/g, " ").trim();
+}
+
 export function parseLateLongFromNotes(rawNotes = "") {
   const text = String(rawNotes || "");
   const match = /\[TELAT_LAMA:(\d+(?:\.\d+)?)\]/i.exec(text);
@@ -397,6 +418,93 @@ export function getPayrollCutoffRange(yearMonth = "") {
 }
 
 /**
+ * Mengembalikan bulan target cutoff penggajian aktif berdasarkan tanggal hari ini.
+ * Jika tanggal > 26, otomatis masuk ke periode cutoff bulan berikutnya (27 bln ini - 26 bln depan).
+ */
+export function getCurrentPayrollMonth(referenceDate = new Date()) {
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth() + 1;
+  const day = referenceDate.getDate();
+  if (day > 26) {
+    const nextYear = month === 12 ? year + 1 : year;
+    const nextMonth = month === 12 ? 1 : month + 1;
+    return `${nextYear}-${String(nextMonth).padStart(2, "0")}`;
+  }
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+/**
+ * Menghitung statistik presensi real-time untuk 1 staf pada periode cutoff tertentu (27-26),
+ * atau seluruh waktu (all-time) jika yearMonth === "ALL".
+ * Menggunakan filterStaffAttendance() sehingga alias (mis. "Mario" <-> "Tomie Mario") ikut tergabung.
+ */
+export function computeStaffAttendanceStats(user, allAttendance = [], yearMonth = "") {
+  const isAllTime = yearMonth === "ALL";
+  const periodMonth = isAllTime ? "ALL" : (yearMonth || getCurrentPayrollMonth());
+  const cutoffRange = isAllTime ? null : getPayrollCutoffRange(periodMonth);
+  if (!user) {
+    return {
+      periodMonth,
+      cutoffRange,
+      hariMasuk: 0,
+      hariTepatWaktu: 0,
+      hariTerlambat: 0,
+      hariIzin: 0,
+      targetDays: WORK_DAYS_PER_MONTH,
+      percent: 0,
+    };
+  }
+
+  const canonicalKey = getCanonicalStaffKey(user);
+  const defaultMeta = findDefaultStaffAssignment(user);
+  const records = filterStaffAttendance(
+    allAttendance,
+    [user.name, canonicalKey, defaultMeta?.key, defaultMeta?.name],
+    isAllTime ? "" : periodMonth,
+  );
+
+  let hariTepatWaktu = 0;
+  let hariTerlambat = 0;
+  let hariIzin = 0;
+  const seenDates = new Set();
+
+  records.forEach((att) => {
+    if (!att.date || seenDates.has(att.date)) return;
+    seenDates.add(att.date);
+
+    const rawStatus = (att.status || "").toLowerCase().trim();
+    const checkInStr = (att.checkIn || "").trim();
+    const isLateByCheckIn = Boolean(checkInStr && checkInStr.slice(0, 5) > "08:00");
+    const isLate = rawStatus === "terlambat" || (!rawStatus && isLateByCheckIn);
+
+    if (isLate) {
+      hariTerlambat += 1;
+    } else if (["izin", "sakit"].includes(rawStatus)) {
+      hariIzin += 1;
+    } else if (["hadir", "remote"].includes(rawStatus) || !rawStatus) {
+      hariTepatWaktu += 1;
+    }
+  });
+
+  const hariMasuk = hariTepatWaktu + hariTerlambat;
+  const percent = Math.min(
+    100,
+    Math.round((hariMasuk / WORK_DAYS_PER_MONTH) * 100),
+  );
+
+  return {
+    periodMonth,
+    cutoffRange,
+    hariMasuk,
+    hariTepatWaktu,
+    hariTerlambat,
+    hariIzin,
+    targetDays: WORK_DAYS_PER_MONTH,
+    percent,
+  };
+}
+
+/**
  * Filter data presensi untuk staf tertentu pada periode cutoff bulan yang dipilih
  * (tgl 27 bulan sebelumnya s/d tgl 26 bulan target)
  * @param {Array} attendanceList - seluruh riwayat attendance
@@ -429,10 +537,11 @@ export function filterStaffAttendance(attendanceList = [], staffIdentifier = "",
     if (!attStaff) return false;
 
     const attWithoutTitle = attStaff.replace(/^(bu|pak)\s+/i, "").trim();
+    const attAliasKey = normalizeAliasKey(attWithoutTitle);
     const attFirstWord = attWithoutTitle.split(/\s+/)[0] || "";
 
     for (const v of variants) {
-      if (attStaff === v || attWithoutTitle === v) {
+      if (attStaff === v || attWithoutTitle === v || attAliasKey === normalizeAliasKey(v)) {
         return true;
       }
       if (v.length >= 3) {

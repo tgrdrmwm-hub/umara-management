@@ -24,12 +24,17 @@ import { Badge } from "./ui/Badge";
 import { Card } from "./ui/Card";
 import { updateUserBiodata } from "../services/database";
 import { useAuth } from "../hooks/useAuth";
-import { determineScenarioFromJoinDate } from "../utils/payrollCalculator";
+import { useAppData } from "../hooks/useAppData";
+import {
+  computeStaffAttendanceStats,
+  determineScenarioFromJoinDate,
+} from "../utils/payrollCalculator";
 import { MySalaryPanel } from "./MySalaryPanel";
 import { PayslipModal } from "./payroll/PayslipModal";
 
 export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
   const { user: currentUser } = useAuth();
+  const { data: appData } = useAppData();
   const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
 
@@ -277,7 +282,18 @@ export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
               </div>
               <div className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:text-blue-400">
                 <CalendarCheck className="h-3.5 w-3.5" />
-                <span>Presensi: {user.attendanceRate ?? 0}%</span>
+                {(() => {
+                  const att = computeStaffAttendanceStats(
+                    user,
+                    appData?.attendance ?? [],
+                    "ALL",
+                  );
+                  return (
+                    <span>
+                      Presensi: {att.hariMasuk}× hadir
+                    </span>
+                  );
+                })()}
               </div>
               {hasCustomAvatar && userCanEdit && (
                 <button

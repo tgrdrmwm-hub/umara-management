@@ -46,6 +46,7 @@ import {
 } from "../components/ui/ChartWrapper";
 import { useAppData } from "../hooks/useAppData";
 import { useDragToScroll } from "../hooks/useDragToScroll";
+import { getCanonicalAttendanceName } from "../utils/payrollCalculator";
 import {
   createAttendance,
   deleteAttendance,
@@ -143,7 +144,9 @@ function generateWeekDays(mondayStr, includeSat, currentStaff, existingAttendanc
     const dayName = INDO_DAYS[dateObj.getDay()];
 
     const found = existingAttendanceList?.find(
-      (r) => r.staff === currentStaff && r.date === curDate
+      (r) =>
+        getCanonicalAttendanceName(r.staff) ===
+          getCanonicalAttendanceName(currentStaff) && r.date === curDate
     );
 
     days.push({
@@ -220,11 +223,11 @@ export function AttendancePage() {
   const staffList = useMemo(() => {
     const set = new Set();
     users.forEach((u) => {
-      if (u.name) set.add(u.name);
+      if (u.name) set.add(getCanonicalAttendanceName(u.name));
       else if (u.email) set.add(u.email);
     });
     allAttendance.forEach((r) => {
-      if (r.staff) set.add(r.staff);
+      if (r.staff) set.add(getCanonicalAttendanceName(r.staff));
     });
     return Array.from(set).sort();
   }, [users, allAttendance]);
@@ -243,12 +246,18 @@ export function AttendancePage() {
     // Filter search
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      list = list.filter((r) => r.staff?.toLowerCase().includes(q) || r.date?.includes(q));
+      list = list.filter(
+        (r) =>
+          getCanonicalAttendanceName(r.staff)?.toLowerCase().includes(q) ||
+          r.staff?.toLowerCase().includes(q) ||
+          r.date?.includes(q),
+      );
     }
 
     // Filter staff
     if (filterStaff && filterStaff !== "ALL") {
-      list = list.filter((r) => r.staff === filterStaff);
+      const targetStaff = getCanonicalAttendanceName(filterStaff);
+      list = list.filter((r) => getCanonicalAttendanceName(r.staff) === targetStaff);
     }
 
     // Filter period
@@ -365,7 +374,7 @@ export function AttendancePage() {
 
     try {
       setIsSubmittingWeekly(true);
-      let finalStaff = weeklyStaff.trim();
+      let finalStaff = getCanonicalAttendanceName(weeklyStaff.trim());
       const isSharedMagang = user?.role === "magang" || user?.role === "staff_magang";
       if (isSharedMagang && !finalStaff.toLowerCase().includes("(magang)")) {
         finalStaff = `${finalStaff} (Magang)`;
@@ -390,7 +399,7 @@ export function AttendancePage() {
   }
   const completeAttendance = attendance.filter((r) => r.checkIn && r.checkOut);
   const attendanceChart = completeAttendance.map((r) => ({
-    staff: r.staff,
+    staff: getCanonicalAttendanceName(r.staff),
     jam: calcHours(r.checkIn, r.checkOut),
     status: r.status,
   }));
@@ -416,7 +425,7 @@ export function AttendancePage() {
       setIsSubmitting(true);
       const isSharedMagang =
         user?.role === "magang" || user?.role === "staff_magang";
-      let finalStaff = form.staff.trim();
+      let finalStaff = getCanonicalAttendanceName(form.staff.trim());
       if (isSharedMagang && !finalStaff.toLowerCase().includes("(magang)")) {
         finalStaff = `${finalStaff} (Magang)`;
       }
@@ -443,7 +452,7 @@ export function AttendancePage() {
   function startEdit(row) {
     setEditing(row);
     setForm({
-      staff: row.staff,
+      staff: getCanonicalAttendanceName(row.staff),
       date: row.date,
       checkIn: row.checkIn,
       checkOut: row.checkOut,
@@ -488,7 +497,9 @@ export function AttendancePage() {
         return;
       }
       const existing = allAttendance.find(
-        (r) => r.staff === staff && r.date === today,
+        (r) =>
+          getCanonicalAttendanceName(r.staff) ===
+            getCanonicalAttendanceName(staff) && r.date === today,
       );
       if (type === "in") {
         if (existing) {
@@ -836,7 +847,9 @@ export function AttendancePage() {
         const calRecords =
           effectiveCalStaff === "ALL"
             ? attendance
-            : attendance.filter((r) => r.staff === effectiveCalStaff);
+            : attendance.filter(
+                (r) => getCanonicalAttendanceName(r.staff) === effectiveCalStaff,
+              );
 
         const recordsByDate = {};
         calRecords.forEach((r) => {
@@ -1175,7 +1188,7 @@ export function AttendancePage() {
                             className={`h-2 w-2 rounded-full shrink-0 ${getStatusDotColor(rec.status)}`}
                           />
                           <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                            {rec.staff}
+                            {getCanonicalAttendanceName(rec.staff)}
                           </span>
                           <Badge
                             tone={
@@ -1465,7 +1478,7 @@ export function AttendancePage() {
                 processedAttendance.map((row) => (
                   <tr key={row.id}>
                     <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
-                      {row.staff}
+                      {getCanonicalAttendanceName(row.staff)}
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
                       <div className="font-medium text-slate-800 dark:text-slate-200">
