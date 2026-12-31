@@ -30,6 +30,7 @@ import { Input } from "../components/ui/Input";
 import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
 import { useDragToScroll } from "../hooks/useDragToScroll";
+import { getPayrollCutoffRange } from "../utils/payrollCalculator";
 
 function getTodayString() {
   return new Date().toISOString().slice(0, 10);
@@ -145,11 +146,15 @@ export function MonitoringPage() {
     );
   };
 
+  const monthCutoff = useMemo(
+    () => getPayrollCutoffRange(todayStr.slice(0, 7)),
+    [todayStr],
+  );
+
   // Filter Attendance records for active staff in selected period
   const staffAttendance = useMemo(() => {
     if (!activeStaff) return [];
     const now = new Date();
-    const currentMonth = todayStr.slice(0, 7);
 
     return allAttendance
       .filter((a) => {
@@ -157,7 +162,11 @@ export function MonitoringPage() {
 
         // Date period filter
         if (periodFilter === "today" && a.date !== todayStr) return false;
-        if (periodFilter === "month" && !a.date?.startsWith(currentMonth)) return false;
+        if (periodFilter === "month" && monthCutoff) {
+          if (!a.date || a.date < monthCutoff.startDate || a.date > monthCutoff.endDate) {
+            return false;
+          }
+        }
         if (periodFilter === "7days") {
           const recDate = new Date(a.date);
           const diffDays = Math.ceil(Math.abs(now - recDate) / (1000 * 60 * 60 * 24));
@@ -166,13 +175,12 @@ export function MonitoringPage() {
         return true;
       })
       .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  }, [allAttendance, activeStaff, periodFilter, todayStr]);
+  }, [allAttendance, activeStaff, periodFilter, todayStr, monthCutoff]);
 
   // Filter Daily Reports for active staff in selected period
   const staffReports = useMemo(() => {
     if (!activeStaff) return [];
     const now = new Date();
-    const currentMonth = todayStr.slice(0, 7);
 
     return allDailyReports
       .filter((r) => {
@@ -180,7 +188,15 @@ export function MonitoringPage() {
 
         // Date period filter
         if (periodFilter === "today" && r.reportDate !== todayStr) return false;
-        if (periodFilter === "month" && !r.reportDate?.startsWith(currentMonth)) return false;
+        if (periodFilter === "month" && monthCutoff) {
+          if (
+            !r.reportDate ||
+            r.reportDate < monthCutoff.startDate ||
+            r.reportDate > monthCutoff.endDate
+          ) {
+            return false;
+          }
+        }
         if (periodFilter === "7days") {
           const recDate = new Date(r.reportDate);
           const diffDays = Math.ceil(Math.abs(now - recDate) / (1000 * 60 * 60 * 24));
@@ -189,7 +205,7 @@ export function MonitoringPage() {
         return true;
       })
       .sort((a, b) => (b.reportDate || "").localeCompare(a.reportDate || ""));
-  }, [allDailyReports, activeStaff, periodFilter, todayStr]);
+  }, [allDailyReports, activeStaff, periodFilter, todayStr, monthCutoff]);
 
   // Today's Pulse for Active Staff
   const todayAttendance = useMemo(() => {
@@ -470,7 +486,9 @@ export function MonitoringPage() {
               onChange={(e) => setPeriodFilter(e.target.value)}
               className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 outline-none transition focus:border-slate-400 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
             >
-              <option value="month">Bulan Ini ({new Date().toLocaleString("id-ID", { month: "long" })})</option>
+              <option value="month">
+                Cutoff Gaji ({monthCutoff ? `${monthCutoff.startDate.slice(5)} s/d ${monthCutoff.endDate.slice(5)}` : "27–26"})
+              </option>
               <option value="7days">7 Hari Terakhir</option>
               <option value="today">Hari Ini Saja</option>
               <option value="all">Semua Riwayat</option>
