@@ -15,6 +15,7 @@ import {
   Shield,
   Sparkles,
   Wallet,
+  Film,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,8 @@ import {
   determineScenarioFromJoinDate,
 } from "../utils/payrollCalculator";
 import { MySalaryPanel } from "./MySalaryPanel";
+import { MediaContentPanel } from "./MediaContentPanel";
+import { isIntanProfile } from "../services/mediaContents";
 import { PayslipModal } from "./payroll/PayslipModal";
 
 export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
@@ -43,6 +46,10 @@ export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
   const isOwner = currentUser?.role === "owner";
   const isMagangRole = ["magang", "staff_magang"].includes(user?.role);
   const canViewMySalary = Boolean(isSelf && !isMagangRole);
+  const canViewMediaContent = Boolean(
+    isIntanProfile(user) && (isSelf || isOwner || isDeveloper),
+  );
+  const showTabs = canViewMySalary || canViewMediaContent;
   const userCanEdit = Boolean(canEdit && (isSelf || isDeveloper || isOwner));
 
   const [activeTab, setActiveTab] = useState("profile");
@@ -309,8 +316,8 @@ export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
           </div>
         </div>
 
-        {/* Tab Switcher (hanya tampil jika user membuka profilnya sendiri & bukan magang) */}
-        {canViewMySalary && (
+        {/* Tab Switcher */}
+        {showTabs && (
           <div className="mb-4 flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
             <button
               type="button"
@@ -324,22 +331,47 @@ export function StaffProfileModal({ user, isOpen, onClose, canEdit = true }) {
               <User className="h-3.5 w-3.5" />
               <span>Biodata</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("salary")}
-              className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
-                activeTab === "salary"
-                  ? "bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-emerald-300"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <Wallet className="h-3.5 w-3.5" />
-              <span>Gaji Saya</span>
-            </button>
+            {canViewMediaContent && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("media")}
+                className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                  activeTab === "media"
+                    ? "bg-white text-rose-700 shadow-xs dark:bg-slate-700 dark:text-rose-300"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                <Film className="h-3.5 w-3.5" />
+                <span>Konten Media</span>
+              </button>
+            )}
+            {canViewMySalary && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("salary")}
+                className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                  activeTab === "salary"
+                    ? "bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-emerald-300"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                <span>Gaji Saya</span>
+              </button>
+            )}
           </div>
         )}
 
-        {canViewMySalary && activeTab === "salary" ? (
+        {canViewMediaContent && activeTab === "media" ? (
+          <div className="space-y-4">
+            <MediaContentPanel user={user} canEdit={isSelf || isOwner || isDeveloper} />
+            <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-white/8">
+              <Button type="button" variant="secondary" onClick={onClose}>
+                Tutup
+              </Button>
+            </div>
+          </div>
+        ) : canViewMySalary && activeTab === "salary" ? (
           <div className="space-y-4">
             <MySalaryPanel
               user={user}
