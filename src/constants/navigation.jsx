@@ -17,6 +17,7 @@ import {
   UserCog,
   Wallet,
   FolderKanban,
+  Scale,
 } from "lucide-react";
 
 export const navigation = [
@@ -42,6 +43,16 @@ export const navigation = [
         href: "/client-cases?status=close",
         icon: FolderKanban,
         status: "close",
+      },
+      {
+        label: "Legalitas",
+        href: "/legalitas",
+        icon: Scale,
+      },
+      {
+        label: "SPT Tahunan",
+        href: "/spt-tahunan",
+        icon: FileSpreadsheet,
       },
     ],
   },

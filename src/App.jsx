@@ -66,6 +66,8 @@ export default function App() {
           <Route path="/monitoring-client" element={<Navigate to="/client-monitoring" replace />} />
           <Route path="/client-cases" element={<ClientCasesPage />} />
           <Route path="/cases" element={<Navigate to="/client-cases" replace />} />
+          <Route path="/legalitas" element={<ClientCasesPage mode="legalitas" />} />
+          <Route path="/spt-tahunan" element={<ClientCasesPage mode="spt" />} />
           <Route path="/staff" element={<StaffPage />} />
           <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/daily-reports" element={<DailyReportsPage />} />

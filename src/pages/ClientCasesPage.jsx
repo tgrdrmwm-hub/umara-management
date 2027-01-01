@@ -35,7 +35,7 @@ import { useAppData } from "../hooks/useAppData";
 import { useAuth } from "../hooks/useAuth";
 import { taxServiceDefinitions } from "../constants/taxServices";
 
-const LETTER_TYPES = [
+const TAX_LETTER_TYPES = [
   "SP2DK",
   "P2H / Pemeriksaan",
   "Pemberitahuan",
@@ -46,12 +46,51 @@ const LETTER_TYPES = [
   "Lainnya",
 ];
 
+const LEGALITAS_LETTER_TYPES = [
+  "Legalitas - Pembuatan Akta",
+  "Legalitas - RUPS",
+  "Legalitas - OSS",
+];
+
+const SPT_LETTER_TYPES = [
+  "SPT Tahunan - OP",
+  "SPT Tahunan - Badan",
+];
+
 const CHECKLIST_ITEMS = [
   { key: "skk", label: "SKK", desc: "Surat Kuasa Khusus" },
   { key: "ttd", label: "TTD", desc: "Tanda Tangan" },
   { key: "ba", label: "BA", desc: "Berita Acara" },
   { key: "sj", label: "SJ", desc: "Surat Jawaban" },
 ];
+
+const LEGALITAS_CHECKLIST_ITEMS = [
+  { key: "skk", label: "BERKAS", desc: "Dokumen & Syarat Klien" },
+  { key: "ttd", label: "TTD", desc: "Tanda Tangan / Persetujuan" },
+  { key: "ba", label: "PROSES", desc: "Drafting / Notaris / OSS" },
+  { key: "sj", label: "TERBIT", desc: "Akta / SK / NIB Terbit" },
+];
+
+const SPT_CHECKLIST_ITEMS = [
+  { key: "skk", label: "DATA", desc: "Dokumen & Laporan Keuangan" },
+  { key: "ttd", label: "DRAFT", desc: "Drafting & Hitung Pajak" },
+  { key: "ba", label: "BAYAR", desc: "Konfirmasi / Kode Billing" },
+  { key: "sj", label: "LAPOR", desc: "E-Filing / BPE Terbit" },
+];
+
+function isLegalitasType(jenisSurat = "") {
+  return String(jenisSurat || "").toLowerCase().startsWith("legalitas");
+}
+
+function isSptType(jenisSurat = "") {
+  return String(jenisSurat || "").toLowerCase().startsWith("spt tahunan");
+}
+
+function getChecklistItems(jenisSurat = "") {
+  if (isLegalitasType(jenisSurat)) return LEGALITAS_CHECKLIST_ITEMS;
+  if (isSptType(jenisSurat)) return SPT_CHECKLIST_ITEMS;
+  return CHECKLIST_ITEMS;
+}
 
 const emptyCaseForm = {
   nomor_surat: "",
@@ -71,7 +110,20 @@ const emptyCaseForm = {
   status: "Case Berjalan",
 };
 
-export function ClientCasesPage() {
+export function ClientCasesPage({ mode = "tax" }) {
+  const isLegalitasMode = mode === "legalitas";
+  const isSptMode = mode === "spt";
+  const isSpecialMode = isLegalitasMode || isSptMode;
+  const activeLetterTypes = isLegalitasMode
+    ? LEGALITAS_LETTER_TYPES
+    : isSptMode
+      ? SPT_LETTER_TYPES
+      : TAX_LETTER_TYPES;
+  const activeChecklistItems = isLegalitasMode
+    ? LEGALITAS_CHECKLIST_ITEMS
+    : isSptMode
+      ? SPT_CHECKLIST_ITEMS
+      : CHECKLIST_ITEMS;
   const { user } = useAuth();
   const { data: appData } = useAppData();
   const {
@@ -89,7 +141,7 @@ export function ClientCasesPage() {
   } = useClientCases();
 
   // URL Search Params: ?status=berjalan or ?status=close
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const statusParam = searchParams.get("status");
 
   // Determine active status: "berjalan" (default) or "close"
@@ -311,9 +363,16 @@ export function ClientCasesPage() {
     return Array.from(new Set([...fromUsers, ...fromCases])).sort();
   }, [appData?.users, cases]);
 
-  // Filtered List based on view (Case Berjalan vs Case Close) and search
+  // Filtered List based on mode (Tax vs Legalitas), status view, and search
   const filteredCases = useMemo(() => {
     return cases.filter((item) => {
+      // Mode separation: Legalitas vs SPT Tahunan vs Tax Cases (SP2DK etc.)
+      const itemIsLegalitas = isLegalitasType(item.jenis_surat);
+      const itemIsSpt = isSptType(item.jenis_surat);
+      if (isLegalitasMode && !itemIsLegalitas) return false;
+      if (isSptMode && !itemIsSpt) return false;
+      if (!isSpecialMode && (itemIsLegalitas || itemIsSpt)) return false;
+
       // Status filter
       if (isCloseView && item.status !== "Case Close") return false;
       if (!isCloseView && item.status === "Case Close") return false;
@@ -520,6 +579,11 @@ export function ClientCasesPage() {
       setPenyelesaianNotes("");
       setFormData({
         ...emptyCaseForm,
+        jenis_surat: isLegalitasMode
+          ? LEGALITAS_LETTER_TYPES[0]
+          : isSptMode
+            ? SPT_LETTER_TYPES[0]
+            : "SP2DK",
         status: isCloseView ? "Case Close" : "Case Berjalan",
         pic: user?.name || user?.email || "",
       });
@@ -674,17 +738,58 @@ export function ClientCasesPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                {isCloseView ? "Case Close" : "Case Berjalan"}
+                {isLegalitasMode
+                  ? isCloseView
+                    ? "Legalitas — Selesai"
+                    : "Legalitas — Berjalan"
+                  : isSptMode
+                    ? isCloseView
+                      ? "SPT Tahunan — Selesai"
+                      : "SPT Tahunan — Berjalan"
+                    : isCloseView
+                      ? "Case Close"
+                      : "Case Berjalan"}
               </h1>
               <Badge tone={isCloseView ? "green" : "blue"} className="text-[10px] font-bold">
-                {filteredCases.length} Kasus
+                {filteredCases.length}{" "}
+                {isLegalitasMode ? "Legalitas" : isSptMode ? "SPT" : "Kasus"}
               </Badge>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {isCloseView
-                ? "Daftar berkas kasus surat pajak yang sudah selesai / tuntas ditangani."
-                : "Daftar berkas surat masuk KPP yang sedang aktif diproses staf."}
+              {isLegalitasMode
+                ? "Layanan Legalitas terpisah (Pembuatan Akta, RUPS & OSS) dengan alur ceklist BERKAS, TTD, PROSES, TERBIT."
+                : isSptMode
+                  ? "Monitoring SPT Tahunan OP & Badan (periode Januari – Mei) dengan alur ceklist DATA, DRAFT, BAYAR, LAPOR."
+                  : isCloseView
+                    ? "Daftar berkas kasus surat pajak yang sudah selesai / tuntas ditangani."
+                    : "Daftar berkas surat masuk KPP yang sedang aktif diproses staf."}
             </p>
+            {isSpecialMode && (
+              <div className="mt-2 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setSearchParams({ status: "berjalan" })}
+                  className={`rounded-md px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    !isCloseView
+                      ? "bg-white text-blue-700 shadow-xs dark:bg-slate-700 dark:text-white"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400"
+                  }`}
+                >
+                  Berjalan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchParams({ status: "close" })}
+                  className={`rounded-md px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    isCloseView
+                      ? "bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-white"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400"
+                  }`}
+                >
+                  Selesai
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -831,30 +936,23 @@ export function ClientCasesPage() {
                   <th className="py-2.5 px-3 min-w-[180px]">Wajib Pajak</th>
                   <th className="py-2.5 px-3 min-w-[110px]">PIC</th>
                   <th className="py-2.5 px-3 min-w-[100px]">Tanggal</th>
-                  <th
-                    className="py-2.5 px-2 text-center w-12 bg-indigo-50/60 dark:bg-indigo-950/20 border-l border-slate-200 dark:border-white/10"
-                    title="Surat Kuasa Khusus"
-                  >
-                    SKK
-                  </th>
-                  <th
-                    className="py-2.5 px-2 text-center w-12 bg-indigo-50/60 dark:bg-indigo-950/20"
-                    title="Tanda Tangan"
-                  >
-                    TTD
-                  </th>
-                  <th
-                    className="py-2.5 px-2 text-center w-12 bg-indigo-50/60 dark:bg-indigo-950/20"
-                    title="Berita Acara"
-                  >
-                    BA
-                  </th>
-                  <th
-                    className="py-2.5 px-2 text-center w-12 bg-indigo-50/60 dark:bg-indigo-950/20 border-r border-slate-200 dark:border-white/10"
-                    title="Surat Jawaban"
-                  >
-                    SJ
-                  </th>
+                  {activeChecklistItems.map((chk, idx) => (
+                    <th
+                      key={chk.key}
+                      className={`py-2.5 px-2 text-center ${
+                        isSpecialMode ? "min-w-[60px]" : "w-12"
+                      } bg-indigo-50/60 dark:bg-indigo-950/20 ${
+                        idx === 0 ? "border-l border-slate-200 dark:border-white/10" : ""
+                      } ${
+                        idx === activeChecklistItems.length - 1
+                          ? "border-r border-slate-200 dark:border-white/10"
+                          : ""
+                      }`}
+                      title={chk.desc}
+                    >
+                      {chk.label}
+                    </th>
+                  ))}
                   <th className="py-2.5 px-3 min-w-[220px]">Uraian</th>
                   <th className="py-2.5 px-3 min-w-[220px]">Penyelesaian</th>
                   <th className="py-2.5 px-2.5 text-center min-w-[85px]">Invoice</th>
@@ -1187,10 +1285,14 @@ export function ClientCasesPage() {
             {/* Checklist items status */}
             <div className="mt-4">
               <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                Status Checklist Dokumen
+                {isLegalitasType(detailCase.jenis_surat)
+                  ? "Status Checklist Tahapan Legalitas"
+                  : isSptType(detailCase.jenis_surat)
+                    ? "Status Checklist SPT Tahunan"
+                    : "Status Checklist Dokumen"}
               </h4>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {CHECKLIST_ITEMS.map((chk) => {
+                {getChecklistItems(detailCase.jenis_surat).map((chk) => {
                   const val = Boolean(detailCase[chk.key]);
                   return (
                     <div
@@ -1637,7 +1739,7 @@ export function ClientCasesPage() {
                     }
                     className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
                   >
-                    {LETTER_TYPES.map((type) => (
+                    {activeLetterTypes.map((type) => (
                       <option key={type} value={type}>
                         {type}
                       </option>
@@ -1757,13 +1859,17 @@ export function ClientCasesPage() {
                 </div>
               </div>
 
-              {/* Checklist 4 Dokumen: SKK, TTD, BA, SJ */}
+              {/* Checklist 4 Tahapan (adaptif: SP2DK vs Legalitas) */}
               <div className="pt-2">
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                  Checklist Tahapan (SKK, TTD, BA, SJ)
+                  {isLegalitasType(formData.jenis_surat)
+                    ? "Checklist Tahapan Legalitas (BERKAS, TTD, PROSES, TERBIT)"
+                    : isSptType(formData.jenis_surat)
+                      ? "Checklist Tahapan SPT Tahunan (DATA, DRAFT, BAYAR, LAPOR)"
+                      : "Checklist Tahapan (SKK, TTD, BA, SJ)"}
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {CHECKLIST_ITEMS.map((chk) => (
+                  {getChecklistItems(formData.jenis_surat).map((chk) => (
                     <label
                       key={chk.key}
                       className={`flex items-center gap-2 p-2.5 rounded-lg border text-xs cursor-pointer transition select-none ${
